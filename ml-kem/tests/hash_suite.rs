@@ -1,10 +1,13 @@
-//! A custom suite must handle every hash, including calls that the standard suite batches.
+//! A custom suite must replace every hash, including calls that the standard suite batches.
 
-use core::cell::RefCell;
+use core::cell::Cell;
+use hex_literal::hex;
 use ml_kem::{
     B32, Decapsulate, DecapsulationKey, EncapsulationKey, Fips202, HashSuite, Kem, KeyExport,
     MlKem512, ParameterSet, Seed,
 };
+use sha3::{Digest, Sha3_256};
+use shake::{ExtendableOutput, Shake128, Shake128Reader, Shake256, Update, XofReader};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, PartialOrd, Ord)]
 struct Custom512;
@@ -17,7 +20,7 @@ impl ParameterSet for Custom512 {
     type Dv = <MlKem512 as ParameterSet>::Dv;
 
     fn hash_suite() -> impl HashSuite {
-        Traced
+        Prefixed
     }
 }
 
@@ -28,119 +31,94 @@ impl Kem for Custom512 {
     type SharedKeySize = <MlKem512 as Kem>::SharedKeySize;
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-enum Call {
-    G(usize),
-    H,
-    J,
-    Prf(u8, usize),
-    Xof(u8, u8),
-}
-
-use Call::{G, H, J, Prf, Xof};
-
 thread_local! {
-    static CALLS: RefCell<Vec<Call>> = const { RefCell::new(Vec::new()) };
+    static XOF_CALLS: Cell<usize> = const { Cell::new(0) };
 }
 
-fn record(call: Call) {
-    CALLS.with_borrow_mut(|calls| calls.push(call));
+/// The functions of FIPS 203, each with its own byte prepended to its input: 1 for G, 2 for H,
+/// 3 for J, 4 for PRF and 5 for XOF.
+struct Prefixed;
+
+fn prefixed(prefix: u8, inputs: &[&[u8]]) -> Vec<u8> {
+    let mut bytes = vec![prefix];
+    inputs
+        .iter()
+        .for_each(|input| bytes.extend_from_slice(input));
+    bytes
 }
 
-// Sampling order can change without changing the key or ciphertext.
-#[track_caller]
-fn assert_calls(expected: &[Call]) {
-    let mut expected = expected.to_vec();
-    let mut actual = CALLS.take();
-    expected.sort_unstable();
-    actual.sort_unstable();
-    assert_eq!(actual, expected);
-}
-
-struct Traced;
-
-impl HashSuite for Traced {
-    type Xof = <Fips202 as HashSuite>::Xof;
+impl HashSuite for Prefixed {
+    type Xof = Shake128Reader;
 
     fn g(&self, inputs: &[&[u8]]) -> (B32, B32) {
-        record(G(inputs.iter().map(|part| part.len()).sum()));
-        Fips202.g(inputs)
+        Fips202.g(&[&prefixed(1, inputs)])
     }
 
     fn h(&self, input: &[u8]) -> B32 {
-        record(H);
-        Fips202.h(input)
+        Fips202.h(&prefixed(2, &[input]))
     }
 
     fn j(&self, inputs: &[&[u8]]) -> B32 {
-        record(J);
-        let mut secret = Fips202.j(inputs);
-        secret[0] ^= 1;
-        secret
+        Fips202.j(&[&prefixed(3, inputs)])
     }
 
     fn prf(&self, seed: &B32, nonce: u8, output: &mut [u8]) {
-        record(Prf(nonce, output.len()));
-        Fips202.prf(seed, nonce, output);
+        let mut shake = Shake256::default();
+        shake.update(&prefixed(4, &[seed, &[nonce]]));
+        shake.finalize_xof().read(output);
     }
 
     fn xof(&self, rho: &B32, i: u8, j: u8) -> Self::Xof {
-        record(Xof(i, j));
-        Fips202.xof(rho, i, j)
+        XOF_CALLS.set(XOF_CALLS.get() + 1);
+        let mut shake = Shake128::default();
+        shake.update(&prefixed(5, &[rho, &[i, j]]));
+        shake.finalize_xof()
     }
 }
 
 #[test]
-fn custom_suite_handles_key_generation_import_encapsulation_and_rejection() {
-    const MATRIX: [Call; 4] = [Xof(0, 0), Xof(1, 0), Xof(0, 1), Xof(1, 1)];
-    const NOISE: [Call; 5] = [
-        Prf(0, 192),
-        Prf(1, 192),
-        Prf(2, 128),
-        Prf(3, 128),
-        Prf(4, 128),
-    ];
+fn custom_suite_matches_known_answers() {
+    // Known answers for ML-KEM-512 with the prefixed hash suite and all-zero inputs d, z and m.
+    // An independent implementation generated these values. The encapsulation key and
+    // ciphertext are compared by their SHA3-256 digests.
+    const EK_DIGEST: [u8; 32] =
+        hex!("82dc92995de297649b1065879a9bebefd2f4330400d6512203129871fbdd3a37");
+    const CT_DIGEST: [u8; 32] =
+        hex!("1a299c2f75f519a0f8645145adb64c08a4723243c4a273c06d0a346cd4844ce3");
+    const SHARED_KEY: [u8; 32] =
+        hex!("9e7eae6a1cbac690a59d013aa465da115c26b6ce47cd797f5f1e3f0510128b15");
+    const REJECTED_KEY: [u8; 32] =
+        hex!("65b25d4657d3593ee0adc15fd67db6d089222bddc48080fe90d42951e27e3240");
 
-    let reference = DecapsulationKey::<MlKem512>::from_seed(Seed::default());
     let dk = DecapsulationKey::<Custom512>::from_seed(Seed::default());
-    let mut keygen = vec![G(33), H];
-    keygen.extend(MATRIX);
-    keygen.extend((0..4).map(|nonce| Prf(nonce, 192)));
-    assert_calls(&keygen);
     let encoded = dk.encapsulation_key().to_bytes();
-    assert_eq!(encoded, reference.encapsulation_key().to_bytes());
+    assert_eq!(Sha3_256::digest(encoded).as_slice(), EK_DIGEST);
 
-    // With alloc the imported key caches the matrix. Otherwise each encryption expands it.
     let ek = EncapsulationKey::<Custom512>::new(&encoded).unwrap();
-    let mut import = Vec::new();
-    let mut encrypt = vec![G(64)];
-    if cfg!(feature = "alloc") {
-        import.extend(MATRIX);
-    } else {
-        encrypt.extend(MATRIX);
-    }
-    import.push(H);
-    encrypt.extend(NOISE);
-    assert_calls(&import);
-
-    let message = B32::default();
-    let (mut ct, secret) = ek.encapsulate_deterministic(&message);
-    assert_calls(&encrypt);
-    let (expected_ct, expected_secret) = reference
-        .encapsulation_key()
-        .encapsulate_deterministic(&message);
-    assert_eq!(ct, expected_ct);
-    assert_eq!(secret, expected_secret);
-
-    // Both cases compute J. Only the changed ciphertext selects its modified output.
-    let mut decapsulate = encrypt;
-    decapsulate.push(J);
-    assert_eq!(dk.decapsulate(&ct), secret);
-    assert_calls(&decapsulate);
+    let (mut ct, shared_key) = ek.encapsulate_deterministic(&B32::default());
+    assert_eq!(Sha3_256::digest(ct).as_slice(), CT_DIGEST);
+    assert_eq!(shared_key.as_slice(), SHARED_KEY);
+    assert_eq!(dk.decapsulate(&ct), shared_key);
 
     ct[0] ^= 1;
-    let mut rejected = reference.decapsulate(&ct);
-    rejected[0] ^= 1;
-    assert_eq!(dk.decapsulate(&ct), rejected);
-    assert_calls(&decapsulate);
+    assert_eq!(dk.decapsulate(&ct).as_slice(), REJECTED_KEY);
+}
+
+#[test]
+fn imported_key_caches_the_matrix_with_alloc() {
+    let dk = DecapsulationKey::<Custom512>::from_seed(Seed::default());
+    let encoded = dk.encapsulation_key().to_bytes();
+    XOF_CALLS.set(0);
+    let ek = EncapsulationKey::<Custom512>::new(&encoded).unwrap();
+    let import = XOF_CALLS.replace(0);
+    let _ = ek.encapsulate_deterministic(&B32::default());
+    let encryption = XOF_CALLS.get();
+
+    // The matrix of ML-KEM-512 has 4 entries. Without alloc, each encryption expands it.
+    let expected = if cfg!(feature = "alloc") {
+        (4, 0)
+    } else {
+        (0, 4)
+    };
+    assert_eq!((import, encryption), expected);
 }

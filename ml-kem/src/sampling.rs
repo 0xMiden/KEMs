@@ -3,10 +3,12 @@
 
 use crate::{
     B32, Fips202, HashSuite,
-    algebra::{self, NttMatrix, NttVector, Vector, sample_ntt, sample_poly_cbd},
+    algebra::{self, NttMatrix, NttVector, Vector, sample_ntt},
     crypto::PrfOutput,
     param::CbdSamplingSize,
 };
+#[cfg(feature = "hazmat")]
+use array::sizes::{U2, U3};
 use array::{Array, ArraySize};
 use core::any::TypeId;
 use module_lattice::Truncate;
@@ -39,7 +41,7 @@ pub(crate) fn noise<Eta: CbdSamplingSize, K: ArraySize>(
 
     Vector::new(Array::from_fn(|i| {
         let offset: u8 = Truncate::truncate(i);
-        sample_poly_cbd::<Eta>(&prf::<Eta>(hashes, seed, start + offset))
+        algebra::sample_poly_cbd::<Eta>(&prf::<Eta>(hashes, seed, start + offset))
     }))
 }
 
@@ -51,6 +53,22 @@ pub(crate) fn prf<Eta: CbdSamplingSize>(
     let mut bytes = PrfOutput::<Eta>::default();
     hashes.prf(seed, nonce, &mut bytes);
     bytes
+}
+
+/// FIPS 203, Algorithm 8 (`SamplePolyCBD`): samples a polynomial from 128 PRF bytes (`eta = 2`)
+/// or 192 PRF bytes (`eta = 3`). Returns the 256 coefficients in increasing degree order, with
+/// negative values represented modulo 3329, or `None` for any other input length.
+///
+/// If the input is secret, keep the coefficients secret.
+#[cfg(feature = "hazmat")]
+#[must_use]
+pub fn sample_poly_cbd(bytes: &[u8]) -> Option<[u16; 256]> {
+    let poly = match bytes.len() {
+        128 => algebra::sample_poly_cbd::<U2>(bytes.try_into().ok()?),
+        192 => algebra::sample_poly_cbd::<U3>(bytes.try_into().ok()?),
+        _ => return None,
+    };
+    Some(poly.0.map(|x| x.0).into())
 }
 
 #[cfg(test)]
@@ -101,5 +119,23 @@ mod tests {
         assert_eq!(noise::<U2, U2>(&Pattern, &seed, 0), expected);
         expected.0[0].0[0] = Elem::new(3);
         assert_eq!(noise::<U3, U2>(&Pattern, &seed, 0), expected);
+    }
+
+    #[cfg(feature = "hazmat")]
+    #[test]
+    fn cbd_uses_the_input_length_to_select_eta() {
+        // The low three bits give 2 - 1 for eta = 2 and 3 - 0 for eta = 3.
+        // The highest bit of the last byte gives -1 modulo 3329.
+        for (len, first) in [(128, 1), (192, 3)] {
+            let mut stream = [0; 192];
+            let bytes = &mut stream[..len];
+            bytes[0] = 0b0000_0111;
+            bytes[len - 1] = 0b1000_0000;
+            let mut expected = [0; 256];
+            expected[0] = first;
+            expected[255] = 3328;
+            assert_eq!(sample_poly_cbd(bytes), Some(expected));
+        }
+        assert_eq!(sample_poly_cbd(&[0; 160]), None);
     }
 }
