@@ -83,6 +83,8 @@ pub use ml_kem_512::MlKem512;
 pub use ml_kem_768::MlKem768;
 pub use ml_kem_1024::MlKem1024;
 pub use param::{ExpandedDecapsulationKey, ParameterSet};
+#[cfg(feature = "hazmat")]
+pub use sampling::sample_poly_cbd;
 
 use array::{
     Array,
