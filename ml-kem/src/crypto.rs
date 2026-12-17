@@ -44,15 +44,25 @@ impl HashSuite for Fips202 {
     type Xof = Shake128Reader;
 
     fn g(&self, inputs: &[&[u8]]) -> (B32, B32) {
-        G(inputs)
+        let mut h = Sha3_512::new();
+        for input in inputs {
+            Digest::update(&mut h, input);
+        }
+        h.finalize().split()
     }
 
     fn h(&self, input: &[u8]) -> B32 {
-        H(input)
+        Sha3_256::digest(input)
     }
 
     fn j(&self, inputs: &[&[u8]]) -> B32 {
-        J(inputs)
+        let mut h = Shake256::default();
+        for input in inputs {
+            h.update(input);
+        }
+        let mut out = B32::default();
+        h.finalize_xof().read(&mut out);
+        out
     }
 
     fn prf(&self, seed: &B32, nonce: u8, output: &mut [u8]) {
@@ -67,54 +77,13 @@ impl HashSuite for Fips202 {
     }
 }
 
-fn G(inputs: &[impl AsRef<[u8]>]) -> (B32, B32) {
-    let mut h = Sha3_512::new();
-    for x in inputs {
-        Digest::update(&mut h, x);
-    }
-    let out = h.finalize();
-
-    let mut a = B32::default();
-    let mut b = B32::default();
-
-    a.copy_from_slice(&out[..32]);
-    b.copy_from_slice(&out[32..]);
-    (a, b)
-}
-
-fn H(x: impl AsRef<[u8]>) -> B32 {
-    let mut h = Sha3_256::new();
-    Digest::update(&mut h, x);
-
-    // This odd conversion is needed because the `sha3` crate links against an old version of
-    // the `generic-array` crate.  It should be pretty cheap though, since there's only one
-    // allocation / no copies.
-    let mut out = B32::default();
-    h.finalize_into(&mut out);
-    out
-}
-
-fn J(inputs: &[impl AsRef<[u8]>]) -> B32 {
-    let mut h = Shake256::default();
-    for x in inputs {
-        h.update(x.as_ref());
-    }
-    let mut r = h.finalize_xof();
-
-    let mut out = B32::default();
-    r.read(&mut out);
-    out
-}
-
 pub(crate) type PrfOutput<Eta> = EncodedPolynomial<<Eta as CbdSamplingSize>::SampleSize>;
 
 pub(crate) fn PRF<Eta>(s: &B32, b: u8) -> PrfOutput<Eta>
 where
     Eta: CbdSamplingSize,
 {
-    let mut out = PrfOutput::<Eta>::default();
-    Fips202.prf(s, b, &mut out);
-    out
+    crate::sampling::prf::<Eta>(&Fips202, s, b)
 }
 
 pub(crate) fn XOF(rho: &B32, i: u8, j: u8) -> Shake128Reader {
@@ -189,7 +158,7 @@ mod test {
     fn g() {
         let msg1 = "Input to ".as_bytes();
         let msg2 = "an invocation of G".as_bytes();
-        let (actualA, actualB) = G(&[msg1, msg2]);
+        let (actualA, actualB) = Fips202.g(&[msg1, msg2]);
         let expectedA = hex!("07dfced2a3a3feb3277cee1709818828ea6d2f42800152e9c312e848122231c2");
         let expectedB = hex!("272969098a1bbd5a0a9844e2f89f206d8f7f4599e36aecaa4793af400fd880d8");
         assert_eq!(actualA, expectedA);
@@ -199,7 +168,7 @@ mod test {
     #[test]
     fn h() {
         let msg = "Input to an invocation of H".as_bytes();
-        let actual = H(msg);
+        let actual = Fips202.h(msg);
         let expected = hex!("0ee3ce94213d7dd0069b24b8b15cdd0bcf8eb1c6b3c21c441dc6a19e979cc7eb");
         assert_eq!(actual, expected);
     }
@@ -208,7 +177,7 @@ mod test {
     fn j() {
         let msg1 = "Input to ".as_bytes();
         let msg2 = "an invocation of J".as_bytes();
-        let actual = J(&[msg1, msg2]);
+        let actual = Fips202.j(&[msg1, msg2]);
         let expected = hex!("a5292293d70c8eca049cbb475c48fabd625ed2b20785a18248504d3741196b52");
         assert_eq!(actual, expected);
     }

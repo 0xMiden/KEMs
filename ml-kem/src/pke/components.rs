@@ -27,6 +27,27 @@ impl<P: KemParams> EncapsulationKey<P> {
     ///
     /// # Warning
     /// The samples and PRF outputs can reveal the shared key. Keep them as secret as `m`.
+    ///
+    /// # Example
+    /// With `encapsulation-components` and `hazmat` enabled, use a cryptographic RNG to
+    /// generate a fresh, uniformly random secret `m` for each encapsulation. Pass the
+    /// same `m` to both methods to reproduce the samples.
+    /// `encapsulate_with_rng` generates `m` internally and does not return it.
+    ///
+    /// ```
+    /// # use getrandom::{SysRng, rand_core::UnwrapErr};
+    /// # use ml_kem::{Kem, MlKem768};
+    /// # let mut rng = UnwrapErr(SysRng);
+    /// # let (_, ek) = MlKem768::generate_keypair_from_rng(&mut rng);
+    /// use ml_kem::{B32, Generate};
+    ///
+    /// let m = B32::generate_from_rng(&mut rng);
+    /// let (ciphertext, shared_key) = ek.encapsulate_deterministic(&m);
+    ///
+    /// ek.for_each_encryption_sample(&m, |bytes, coefficients| {
+    ///     // Use the PRF bytes and coefficients to build the private witness.
+    /// });
+    /// ```
     pub fn for_each_encryption_sample(&self, m: &B32, mut visit: impl FnMut(&[u8], &[u16; 256])) {
         let hashes = P::hash_suite();
         let output = Zeroizing::new(hashes.g(&[m, &self.h()]));
