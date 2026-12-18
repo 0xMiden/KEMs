@@ -49,6 +49,7 @@ mod algebra;
 
 /// Section 4.1. Cryptographic Functions
 mod crypto;
+mod sampling;
 
 /// Section 4.2.1. Conversion and Compression Algorithms, Compression and decompression
 mod compress;
@@ -69,6 +70,7 @@ mod param;
 pub mod pkcs8;
 
 pub use array::{self, ArraySize};
+pub use crypto::{Fips202, HashSuite, XofReader};
 pub use decapsulation_key::DecapsulationKey;
 #[allow(deprecated)]
 pub use decapsulation_key::ExpandedKeyEncoding;
@@ -81,6 +83,8 @@ pub use ml_kem_512::MlKem512;
 pub use ml_kem_768::MlKem768;
 pub use ml_kem_1024::MlKem1024;
 pub use param::{ExpandedDecapsulationKey, ParameterSet};
+#[cfg(feature = "hazmat")]
+pub use sampling::sample_poly_cbd;
 
 use array::{
     Array,

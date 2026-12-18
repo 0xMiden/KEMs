@@ -3,45 +3,78 @@
 use crate::{B32, param::CbdSamplingSize};
 use module_lattice::EncodedPolynomial;
 use sha3::{Digest, Sha3_256, Sha3_512};
-use shake::{ExtendableOutput, Shake128, Shake256, Update, XofReader};
+use shake::{ExtendableOutput, Shake128, Shake128Reader, Shake256, Update};
 
-pub(crate) fn G(inputs: &[impl AsRef<[u8]>]) -> (B32, B32) {
-    let mut h = Sha3_512::new();
-    for x in inputs {
-        Digest::update(&mut h, x);
-    }
-    let out = h.finalize();
+pub use shake::XofReader;
 
-    let mut a = B32::default();
-    let mut b = B32::default();
+/// The five cryptographic functions used by ML-KEM (FIPS 203, Section 4.1).
+///
+/// The standard parameter sets use [`Fips202`]. A custom parameter set can override
+/// [`ParameterSet::hash_suite`](crate::ParameterSet::hash_suite). Changing the functions
+/// can break interoperability even when key and ciphertext encodings stay the same.
+///
+/// The inputs to `g`, `j` and `prf` contain secret bytes. Implementations must keep
+/// branches and memory access patterns independent of those bytes.
+pub trait HashSuite: 'static {
+    /// Output stream of [`Self::xof`].
+    type Xof: XofReader;
 
-    a.copy_from_slice(&out[..32]);
-    b.copy_from_slice(&out[32..]);
-    (a, b)
+    /// Returns the two 32-byte halves of G on the concatenated inputs.
+    /// Key generation hashes `d || k`. Encapsulation and decapsulation hash `m || H(ek)`.
+    fn g(&self, inputs: &[&[u8]]) -> (B32, B32);
+
+    /// Returns H of the encoded encapsulation key.
+    fn h(&self, input: &[u8]) -> B32;
+
+    /// Returns J on the concatenation of the rejection seed and ciphertext.
+    fn j(&self, inputs: &[&[u8]]) -> B32;
+
+    /// Fills `output` with the PRF stream on `seed || nonce`. ML-KEM requests `64 * eta` bytes.
+    fn prf(&self, seed: &B32, nonce: u8, output: &mut [u8]);
+
+    /// Returns the XOF stream on `rho || i || j` for row `j`, column `i` of the matrix.
+    fn xof(&self, rho: &B32, i: u8, j: u8) -> Self::Xof;
 }
 
-pub(crate) fn H(x: impl AsRef<[u8]>) -> B32 {
-    let mut h = Sha3_256::new();
-    Digest::update(&mut h, x);
+/// Standard ML-KEM hash functions based on SHA-3 and SHAKE (FIPS 202).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Fips202;
 
-    // This odd conversion is needed because the `sha3` crate links against an old version of
-    // the `generic-array` crate.  It should be pretty cheap though, since there's only one
-    // allocation / no copies.
-    let mut out = B32::default();
-    h.finalize_into(&mut out);
-    out
-}
+impl HashSuite for Fips202 {
+    type Xof = Shake128Reader;
 
-pub(crate) fn J(inputs: &[impl AsRef<[u8]>]) -> B32 {
-    let mut h = Shake256::default();
-    for x in inputs {
-        h.update(x.as_ref());
+    fn g(&self, inputs: &[&[u8]]) -> (B32, B32) {
+        let mut h = Sha3_512::new();
+        for input in inputs {
+            Digest::update(&mut h, input);
+        }
+        h.finalize().split()
     }
-    let mut r = h.finalize_xof();
 
-    let mut out = B32::default();
-    r.read(&mut out);
-    out
+    fn h(&self, input: &[u8]) -> B32 {
+        Sha3_256::digest(input)
+    }
+
+    fn j(&self, inputs: &[&[u8]]) -> B32 {
+        let mut h = Shake256::default();
+        for input in inputs {
+            h.update(input);
+        }
+        let mut out = B32::default();
+        h.finalize_xof().read(&mut out);
+        out
+    }
+
+    fn prf(&self, seed: &B32, nonce: u8, output: &mut [u8]) {
+        let mut h = Shake256::default();
+        h.update(seed);
+        h.update(&[nonce]);
+        h.finalize_xof().read(output);
+    }
+
+    fn xof(&self, rho: &B32, i: u8, j: u8) -> Self::Xof {
+        XOF(rho, i, j)
+    }
 }
 
 pub(crate) type PrfOutput<Eta> = EncodedPolynomial<<Eta as CbdSamplingSize>::SampleSize>;
@@ -50,17 +83,10 @@ pub(crate) fn PRF<Eta>(s: &B32, b: u8) -> PrfOutput<Eta>
 where
     Eta: CbdSamplingSize,
 {
-    let mut h = Shake256::default();
-    h.update(s.as_ref());
-    h.update(&[b]);
-    let mut r = h.finalize_xof();
-
-    let mut out = PrfOutput::<Eta>::default();
-    r.read(&mut out);
-    out
+    crate::sampling::prf::<Eta>(&Fips202, s, b)
 }
 
-pub(crate) fn XOF(rho: &B32, i: u8, j: u8) -> impl XofReader {
+pub(crate) fn XOF(rho: &B32, i: u8, j: u8) -> Shake128Reader {
     let mut h = Shake128::default();
     h.update(rho);
     h.update(&[i, j]);
@@ -132,7 +158,7 @@ mod test {
     fn g() {
         let msg1 = "Input to ".as_bytes();
         let msg2 = "an invocation of G".as_bytes();
-        let (actualA, actualB) = G(&[msg1, msg2]);
+        let (actualA, actualB) = Fips202.g(&[msg1, msg2]);
         let expectedA = hex!("07dfced2a3a3feb3277cee1709818828ea6d2f42800152e9c312e848122231c2");
         let expectedB = hex!("272969098a1bbd5a0a9844e2f89f206d8f7f4599e36aecaa4793af400fd880d8");
         assert_eq!(actualA, expectedA);
@@ -142,7 +168,7 @@ mod test {
     #[test]
     fn h() {
         let msg = "Input to an invocation of H".as_bytes();
-        let actual = H(msg);
+        let actual = Fips202.h(msg);
         let expected = hex!("0ee3ce94213d7dd0069b24b8b15cdd0bcf8eb1c6b3c21c441dc6a19e979cc7eb");
         assert_eq!(actual, expected);
     }
@@ -151,7 +177,7 @@ mod test {
     fn j() {
         let msg1 = "Input to ".as_bytes();
         let msg2 = "an invocation of J".as_bytes();
-        let actual = J(&[msg1, msg2]);
+        let actual = Fips202.j(&[msg1, msg2]);
         let expected = hex!("a5292293d70c8eca049cbb475c48fabd625ed2b20785a18248504d3741196b52");
         assert_eq!(actual, expected);
     }
