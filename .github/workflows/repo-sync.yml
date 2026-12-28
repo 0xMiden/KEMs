@@ -4,10 +4,14 @@ name: Sync master with upstream RustCrypto/KEMs
 # `miden` is the default branch and is rebased on top of `master`
 # (see MIDEN.md); nothing in this fork should be committed on `master`.
 #
-# A token carrying the `workflows` permission is required: upstream commits
-# regularly touch `.github/workflows/`, which GITHUB_TOKEN is not allowed to
-# push. Set the REPO_SYNC_TOKEN secret to a GitHub App installation token or a
-# fine-grained PAT with Contents: read/write and Workflows: read/write.
+# The sync fetches upstream and force-pushes the resulting commit to `master`
+# with REPO_SYNC_TOKEN rather than calling `gh repo sync`, whose
+# merge-upstream API rejects fine-grained PATs scoped to this repository
+# ("HTTP 403: Resource not accessible by personal access token").
+#
+# REPO_SYNC_TOKEN needs `Contents: read and write` and `Workflows: read and
+# write` on 0xMiden/KEMs: upstream commits regularly touch
+# `.github/workflows/`, which GITHUB_TOKEN is not allowed to push.
 
 on:
   schedule:
@@ -23,28 +27,32 @@ jobs:
     name: Hard-reset master to RustCrypto/KEMs:master
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      issues: write
+      contents: read
     steps:
       - name: Sync master from upstream
         env:
           GH_TOKEN: ${{ secrets.REPO_SYNC_TOKEN || github.token }}
         run: |
-          gh repo sync "$GITHUB_REPOSITORY" \
-            --source RustCrypto/KEMs \
-            --branch master \
-            --force
+          set -euo pipefail
+          work="$RUNNER_TEMP/upstream-kems"
+          mkdir -p "$work"
+          git init --quiet "$work"
+          git -C "$work" remote add upstream https://github.com/RustCrypto/KEMs.git
+          git -C "$work" fetch --no-tags --quiet upstream master
+          git -C "$work" push --quiet --force \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            FETCH_HEAD:refs/heads/master
 
-      - name: Open an issue asking for a manual sync
+      - name: Report sync failure
         if: failure()
         env:
-          GH_TOKEN: ${{ secrets.REPO_SYNC_TOKEN || github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          gh issue create \
-            --title "chore: manual sync of master from RustCrypto/KEMs required" \
-            --body "The scheduled sync of \`master\` from [RustCrypto/KEMs](https://github.com/RustCrypto/KEMs) failed.
-
-          The usual cause is an upstream change under \`.github/workflows/\`, which \`GITHUB_TOKEN\` is not allowed to push. Review the incoming changes, then sync manually with the \"Sync fork\" button or a token carrying the \`workflow\` scope. Close this issue once the branch is synced.
-
-          Failed run: $RUN_URL"
+          {
+            echo "::error::Sync of master from RustCrypto/KEMs failed. Check that REPO_SYNC_TOKEN has Contents: read/write and Workflows: read/write on ${GITHUB_REPOSITORY}, then rerun. Failed run: ${RUN_URL}"
+            echo "## Sync of \`master\` from RustCrypto/KEMs failed"
+            echo ""
+            echo "Check the \`REPO_SYNC_TOKEN\` fine-grained PAT: it needs **Contents: read and write** and **Workflows: read and write** on this repository, and its owner must be allowed to force-push \`master\` (the \`master-mirror\` ruleset bypasses maintainers and organization admins). Rerun this workflow or sync manually with the \"Sync fork\" button."
+            echo ""
+            echo "Failed run: ${RUN_URL}"
+          } >> "$GITHUB_STEP_SUMMARY"

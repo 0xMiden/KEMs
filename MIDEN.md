@@ -11,9 +11,10 @@ It keeps two long-lived branches:
 ## Rules
 
 1. `master` is only ever written by the sync workflow
-   (`.github/workflows/repo-sync.yml`), which hard-resets it to
-   `RustCrypto/KEMs:master` every 15 minutes. Upstream fixes to crates,
-   dependencies and CI therefore reach the fork with no pull requests of ours.
+   (`.github/workflows/repo-sync.yml`), which fetches `RustCrypto/KEMs:master`
+   and force-pushes it to `master` with `REPO_SYNC_TOKEN` every 15 minutes.
+   Upstream fixes to crates, dependencies and CI therefore reach the fork with
+   no pull requests of ours.
 2. `miden` must remain a **linear** series of commits on top of `master`:
    `master` is always an ancestor of `miden`, and `master..miden` contains no
    merge commits. `.github/workflows/miden-rebase.yml` enforces this on every
@@ -84,12 +85,12 @@ resuming a partial publish) and `token`.
 
 One-time setup for the crates.io side:
 
-1. Publish the first version of each crate with a crates.io API token that
-   carries the `publish-new` scope (trusted publishing only works once the
-   crate exists), or upload it manually.
-2. For each of `miden-ml-kem` and `miden-module-lattice`, add a trusted
-   publisher on crates.io: repository `0xMiden/KEMs`, workflow
-   `.github/workflows/release.yml`, environment `release`.
+1. Both crate names are already taken by `0.0.0` placeholder releases
+   (`miden-ml-kem`, `miden-module-lattice`), which is what lets crates.io
+   accept trusted-publisher configuration for them.
+2. For each crate, add a trusted publisher on crates.io: repository
+   `0xMiden/KEMs`, workflow `.github/workflows/release.yml`, environment
+   `release`.
 3. Create the `release` environment in the repository settings and give it
    required reviewers, so the `publish` job waits for approval.
 
@@ -163,39 +164,39 @@ Applied:
      so the rebased `miden` branch can be force-pushed.
 3. **Ruleset `master-mirror`** (id 30709701, active, targets
    `refs/heads/master`): blocks deletion and force-pushes, bypassable by the
-   maintainer user and organization admins. It carries no pull-request rule
-   because the REST API rejects adding the GitHub Actions integration
-   (`15368`) as a bypass actor for this repository, so the `GITHUB_TOKEN`
-   sync must be able to update `master` directly; once the sync runs on
-   `REPO_SYNC_TOKEN`, add a pull-request rule with the token's identity as
-   its bypass.
+   maintainer user `huitseeker` (the owner of the current `REPO_SYNC_TOKEN`)
+   and organization admins. If the sync moves to a bot identity (GitHub App or
+   machine user), add that identity to the bypass list; the REST API rejects
+   the GitHub Actions integration (`15368`) as a bypass actor here, which is
+   why the sync uses `REPO_SYNC_TOKEN` rather than `GITHUB_TOKEN`.
 4. **Dependabot**: `.github/dependabot.yml` is removed, so version updates
    are off and Dependabot files no pull requests against `miden`; Dependabot
    alerts stay enabled and automated security fixes are off.
+5. **Secret `REPO_SYNC_TOKEN`**: a fine-grained PAT (`Contents: read and write`
+   and `Workflows: read and write`, scoped to `0xMiden/KEMs`). `gh repo sync`
+   is not used because its merge-upstream API rejects fine-grained PATs
+   scoped to the fork with `HTTP 403: Resource not accessible by personal
+   access token`; the workflow force-pushes `master` over git instead. On
+   failure it annotates the run and writes the recovery steps to the job
+   summary (the repository has issues disabled). `GITHUB_TOKEN` is the
+   fallback when the secret is unset, but it cannot push upstream changes
+   under `.github/workflows/`. Rotate the PAT before it expires.
 
 Still required:
 
-1. **Secret** `REPO_SYNC_TOKEN`: a fine-grained PAT or GitHub App installation
-   token with `Contents: read and write` **and `Workflows: read and write`**
-   (plus `Issues: read and write` for the failure issue). Upstream regularly
-   touches `.github/workflows/`, and `GITHUB_TOKEN` is not allowed to push
-   workflow files; without this secret the sync still runs on the default
-   token and opens an issue when it hits that case.
-   If a GitHub App is used, store its id and key as `APP_ID` /
-   `APP_PRIVATE_KEY` and mint the token with a pinned
-   `actions/create-github-app-token` step instead of storing a long-lived PAT.
-2. **Actions → General → Workflow permissions**: "Read repository contents
+1. **Actions → General → Workflow permissions**: "Read repository contents
    and packages permissions" (already set; workflows grant themselves write
    permissions per job). `allowed_actions` is `all`; if an allowlist is
    preferred, allow `actions/*`, `RustCrypto/*`, `dtolnay/rust-toolchain`,
    `argumentcomputer/ci-workflows`, `raven-actions/actionlint`,
    `suzuki-shunsuke/pinact-action`, `zizmorcore/zizmor-action`.
-3. **`release` environment** (Settings → Environments): add required
+2. **`release` environment** (Settings → Environments): add required
    reviewers (and optionally limit deployment branches to `miden`); the
    `publish` job in `.github/workflows/release.yml` targets it and cannot
    reach crates.io without approval.
-4. **crates.io trusted publishers** for `miden-ml-kem` and
+3. **crates.io trusted publishers** for `miden-ml-kem` and
    `miden-module-lattice`: repository `0xMiden/KEMs`, workflow
-   `.github/workflows/release.yml`, environment `release`. Publish the first
-   version of each crate with an API token carrying the `publish-new` scope
-   first, since trusted publishing requires the crate to exist.
+   `.github/workflows/release.yml`, environment `release`. Both names are
+   reserved on crates.io by `0.0.0` placeholder releases, so trusted
+   publishing can be configured straight away; the first real version can be
+   published from `.github/workflows/release.yml` without an API token.
