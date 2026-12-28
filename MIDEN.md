@@ -42,10 +42,10 @@ It keeps two long-lived branches:
 The crates Miden consumes are published under `miden-` prefixed names so they
 do not collide with the upstream crates on crates.io:
 
-| Package name            | Directory          | Release tag           |
-|-------------------------|--------------------|-----------------------|
-| `miden-ml-kem`          | `ml-kem/`          | `miden-ml-kem/vX.Y.Z` |
-| `miden-module-lattice`  | `module-lattice/`  | `miden-module-lattice/vX.Y.Z` |
+| Package name            | Directory          | Current version     | Release tag example                  |
+|-------------------------|--------------------|---------------------|--------------------------------------|
+| `miden-ml-kem`          | `ml-kem/`          | `0.3.8+miden.1`     | `miden-ml-kem/v0.3.8+miden.1`        |
+| `miden-module-lattice`  | `module-lattice/`  | `0.2.7+miden.1`     | `miden-module-lattice/v0.2.7+miden.1` |
 
 Directories keep their upstream names (`ml-kem/`, `module-lattice/`) on
 purpose: renaming them would conflict with every upstream change inside the
@@ -55,6 +55,59 @@ crate on each rebase. The Rust lib names follow the package names:
 The other upstream crates (`dhkem`, `frodo-kem`, `hqc-kem`, `sntrup-kem`,
 `x-wing`) are not published by Miden and are kept only for upstream parity;
 upstream's own `.github/workflows/publish.yml` still handles their tags.
+
+## Versioning
+
+Miden tracks upstream releases by publishing every Miden build of a crate
+under the upstream release triple plus a Miden revision as semver build
+metadata:
+
+    <upstream major>.<upstream minor>.<upstream patch>+miden.<n>
+
+Examples: upstream `ml-kem` 0.3.8 → `miden-ml-kem` `0.3.8+miden.1`,
+`0.3.8+miden.2`, …; upstream `module-lattice` 0.2.7 → `miden-module-lattice`
+`0.2.7+miden.1`, …; an upstream pre-release `0.4.0-rc.1` → `0.4.0-rc.1+miden.1`.
+
+Rules:
+
+- `n` starts at 1 for each upstream release and increments for each Miden-only
+  patch cut from that upstream release line. When upstream moves to a new
+  release, the triple follows upstream and `n` restarts at 1.
+- Versions are immutable on crates.io: bump `n` rather than republishing.
+- Update `version` in `ml-kem/Cargo.toml` and/or `module-lattice/Cargo.toml`,
+  then refresh `Cargo.lock` and `ml-kem/checkct/Cargo.lock`
+  (`cargo check --workspace --all-features` and
+  `cargo metadata --manifest-path ml-kem/checkct/Cargo.toml`) — the release
+  workflows run `--locked`.
+- `miden-ml-kem`'s dependency `miden-module-lattice = { version = "0.2.7",
+  path = "../module-lattice" }` keeps the plain upstream triple: semver
+  requirements ignore build metadata, so `^0.2.7` matches `0.2.7+miden.N`.
+  Refresh it only when the upstream triple itself moves.
+- `.github/actions/release-crates` rejects any selected package whose version
+  does not match `<triple>+miden.<n>` (pre-release triples allowed), so a
+  bare upstream version cannot be released by accident.
+
+Why this shape:
+
+- Cargo and crates.io only accept `MAJOR.MINOR.PATCH[-pre][+build]`; a fourth
+  dot (`0.2.7.1`) is rejected by cargo itself.
+- crates.io accepts build metadata and keys versions by the full string
+  (`openssl-src` publishes `300.5.0+3.5.0`, …), and `cargo info pkg@version`
+  accepts the `+miden.N` spec.
+- Requirements ignore build metadata (`^0.3.8` and `=0.3.8` match every
+  `0.3.8+miden.N`), while Cargo's `semver::Version` derives `Ord` over the
+  build field with numeric-aware comparison, so `cargo update` and dependency
+  resolution prefer `+miden.2` over `+miden.1`. Tools that compare precedence
+  only (Dependabot, Renovate, `semver::Version::cmp_precedence`) treat two
+  Miden builds as equal, and exact build pinning comes from `Cargo.lock`, not
+  from a manifest requirement.
+- The hyphenated form (`0.2.7-miden.1`) is avoided: pre-releases sort below
+  the upstream release and are excluded from `^0.2.7` requirements.
+
+Note that a release cut from `miden` is based on upstream `master`, which
+currently sits 22 commits past the `ml-kem/v0.3.8` tag: `0.3.8+miden.1` means
+"upstream 0.3.8 line plus the upstream commits in this mirror", not the exact
+0.3.8 tag contents.
 
 ## Releasing
 
@@ -74,15 +127,16 @@ The release tooling mirrors miden-vm's `workspace-release` action and its
     dispatched commit, and uploads the crates (`--no-verify`, index
     propagation wait, dependency order: `miden-module-lattice` before
     `miden-ml-kem`);
-  - `tag-release` then creates the `miden-ml-kem/vX.Y.Z` /
-    `miden-module-lattice/vX.Y.Z` tags and GitHub releases for what was
-    actually uploaded.
+  - `tag-release` then creates the `miden-ml-kem/v<version>` /
+    `miden-module-lattice/v<version>` tags (e.g. `miden-ml-kem/v0.3.8+miden.1`)
+    and GitHub releases for what was actually uploaded.
 
 Both workflows delegate to `.github/actions/release-crates`, adapted from
 miden-vm's `.github/actions/workspace-release`: `mode` (`dry-run`/`publish`),
 `packages` (empty selects the two Miden crates; any other workspace package
 is rejected), `allow_existing` (skip versions already on crates.io, for
-resuming a partial publish) and `token`.
+resuming a partial publish) and `token`. It also validates that each selected
+version follows the `<upstream>+miden.<n>` scheme described above.
 
 One-time setup for the crates.io side:
 

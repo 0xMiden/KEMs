@@ -4,7 +4,7 @@ description = """
 Reusable field and polynomial arithmetic, number-theoretic transforms,
 coefficient encodings, and SIMD primitives for module-lattice constructions
 """
-version = "0.2.7"
+version = "0.2.7+miden.1"
 edition = "2024"
 rust-version = "1.87"
 license = "Apache-2.0 OR MIT"

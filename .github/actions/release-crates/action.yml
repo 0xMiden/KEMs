@@ -167,6 +167,11 @@ runs:
         for package in "${selected_packages[@]}"; do
           version="$(package_version "$package")"
 
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?\+miden\.[0-9]+$ ]]; then
+            echo "error: $package v$version does not follow the <upstream>+miden.<n> release scheme (see MIDEN.md)" >&2
+            exit 1
+          fi
+
           if cargo info --quiet --registry crates-io "${package}@${version}" >/dev/null 2>&1; then
             if [[ "$RELEASE_ALLOW_EXISTING" == "true" ]]; then
               echo "  - $package v$version already exists on crates.io; excluding it."
