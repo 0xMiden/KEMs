@@ -178,10 +178,12 @@ Applied:
    is not used because its merge-upstream API rejects fine-grained PATs
    scoped to the fork with `HTTP 403: Resource not accessible by personal
    access token`; the workflow force-pushes `master` over git instead. On
-   failure it annotates the run and writes the recovery steps to the job
-   summary (the repository has issues disabled). `GITHUB_TOKEN` is the
-   fallback when the secret is unset, but it cannot push upstream changes
-   under `.github/workflows/`. Rotate the PAT before it expires.
+   failure it annotates the run, writes the recovery steps and a token
+   permission probe to the job summary, and opens (or comments on) a
+   `chore: manual sync of master from RustCrypto/KEMs required` issue.
+   `GITHUB_TOKEN` is the fallback when the secret is unset, but it cannot
+   push upstream changes under `.github/workflows/`. Rotate the PAT before
+   it expires.
 
 Still required:
 
