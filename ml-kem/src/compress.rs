@@ -1,5 +1,5 @@
 use crate::algebra::{BaseField, Elem, Polynomial};
-use module_lattice::{
+use miden_module_lattice::{
     EncodedPolynomial, EncodingSize, Field, FixedWidthInt, Truncate,
     ctutils::{Choice, CtSelect},
     decode_fixed_width, encode_fixed_width,

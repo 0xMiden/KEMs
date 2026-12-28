@@ -11,7 +11,7 @@
 use ::kem::{Decapsulate, KeyExport, KeyInit};
 use core::hint::black_box;
 use criterion::{Criterion, criterion_group, criterion_main};
-use ml_kem::*;
+use miden_ml_kem::*;
 
 /// Benchmarks one parameter set.
 macro_rules! bench_parameter_set {

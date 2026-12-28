@@ -2,8 +2,8 @@
 
 use array::{Array, ArraySize};
 #[allow(deprecated)]
-use ml_kem::ExpandedKeyEncoding;
-use ml_kem::{
+use miden_ml_kem::ExpandedKeyEncoding;
+use miden_ml_kem::{
     FromSeed, MlKem512, MlKem768, MlKem1024,
     kem::{Decapsulate, KeyExport, TryKeyInit},
 };
@@ -111,7 +111,7 @@ macro_rules! mlkem_test {
                     let (dk, ek) = $kem::from_seed(&test_seed);
                     assert_eq!(test.ek.as_slice(), ek.to_bytes().as_slice());
 
-                    use ml_kem::$kem_module::Ciphertext;
+                    use miden_ml_kem::$kem_module::Ciphertext;
                     let test_c: Ciphertext = match decode_optional_hex(&test.c, "c") {
                         Some(dk) => dk,
                         None => {
@@ -179,7 +179,7 @@ macro_rules! mlkem_encaps_test {
                 for test in &group.tests {
                     println!("Test #{} ({:?})", test.id, &test.result);
 
-                    use ml_kem::$kem_module::EncapsulationKey;
+                    use miden_ml_kem::$kem_module::EncapsulationKey;
                     let ek_result = EncapsulationKey::new_from_slice(&test.ek);
 
                     #[cfg_attr(not(feature = "hazmat"), allow(unused_variables))]
@@ -224,7 +224,7 @@ macro_rules! mlkem_decaps_test {
                     println!("Test #{} ({:?})", test.id, &test.result);
 
                     #[allow(deprecated)]
-                    use ml_kem::$kem_module::{
+                    use miden_ml_kem::$kem_module::{
                         Ciphertext, DecapsulationKey, ExpandedDecapsulationKey,
                     };
 
@@ -263,7 +263,7 @@ macro_rules! mlkem_decaps_test {
 
                     assert_eq!(test.result, ExpectedResult::Valid);
                     let ss = dk.decapsulate(&test_c);
-                    let expected: ml_kem::SharedKey = decode_expected_hex(&test.k, "K");
+                    let expected: miden_ml_kem::SharedKey = decode_expected_hex(&test.k, "K");
                     assert_eq!(expected, ss);
                 }
             }

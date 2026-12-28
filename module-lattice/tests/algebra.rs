@@ -4,13 +4,13 @@
 #![allow(clippy::integer_division_remainder_used, reason = "tests")]
 
 use array::typenum::U2;
-use module_lattice::{Elem, Field, NttMatrix, NttPolynomial, NttVector, Polynomial, Vector};
+use miden_module_lattice::{Elem, Field, NttMatrix, NttPolynomial, NttVector, Polynomial, Vector};
 
 // Field used by ML-KEM.
-module_lattice::define_field!(KyberField, u16, u32, u64, 3329);
+miden_module_lattice::define_field!(KyberField, u16, u32, u64, 3329);
 
 // Field used by ML-DSA.
-module_lattice::define_field!(DilithiumField, u32, u64, u128, 8_380_417);
+miden_module_lattice::define_field!(DilithiumField, u32, u64, u128, 8_380_417);
 
 #[test]
 fn small_reduce() {
@@ -147,7 +147,7 @@ fn elem_arithmetic_consistency() {
 
 #[test]
 fn full_ntt_products() {
-    use module_lattice::ntt::{pointwise_mul, pointwise_mul_accumulate};
+    use miden_module_lattice::ntt::{pointwise_mul, pointwise_mul_accumulate};
 
     // Exercise a non-256 transform length and field reduction near the modulus.
     let q = DilithiumField::Q;

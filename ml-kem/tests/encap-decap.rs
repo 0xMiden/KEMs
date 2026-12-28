@@ -5,7 +5,7 @@
 
 use array::{Array, ArrayN};
 use kem::{Ciphertext, Decapsulate, Decapsulator};
-use ml_kem::*;
+use miden_ml_kem::*;
 use std::{fs::read_to_string, path::PathBuf};
 
 /// A helper trait for deterministic encapsulation tests

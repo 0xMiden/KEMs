@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use crate::{B32, param::CbdSamplingSize};
-use module_lattice::EncodedPolynomial;
+use miden_module_lattice::EncodedPolynomial;
 use sha3::{Digest, Sha3_256, Sha3_512};
 use shake::{ExtendableOutput, Shake128, Shake128Reader, Shake256, Update};
 

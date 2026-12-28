@@ -5,7 +5,7 @@
 
 use array::{ArrayN, sizes::U64};
 use core::fmt::Debug;
-use ml_kem::*;
+use miden_ml_kem::*;
 use std::{fs::read_to_string, path::PathBuf};
 
 #[test]

@@ -695,8 +695,8 @@ pub const fn pointwise_max_terms<F: MontgomeryField>() -> usize {
 /// Each product is reduced, so there is no prepared copy and no wide accumulator.
 ///
 /// ```compile_fail
-/// use module_lattice::NttPolynomial;
-/// use module_lattice::montgomery::{MontgomeryField, pointwise_multiply_accumulate};
+/// use miden_module_lattice::NttPolynomial;
+/// use miden_module_lattice::montgomery::{MontgomeryField, pointwise_multiply_accumulate};
 /// fn dot<F: MontgomeryField>(a: &[NttPolynomial<F>]) -> NttPolynomial<F> {
 ///     pointwise_multiply_accumulate(a, a)
 /// }

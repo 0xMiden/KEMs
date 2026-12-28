@@ -1,5 +1,5 @@
 [package]
-name = "module-lattice"
+name = "miden-module-lattice"
 description = """
 Reusable field and polynomial arithmetic, number-theoretic transforms,
 coefficient encodings, and SIMD primitives for module-lattice constructions
@@ -9,8 +9,8 @@ edition = "2024"
 rust-version = "1.87"
 license = "Apache-2.0 OR MIT"
 readme = "README.md"
-homepage = "https://github.com/RustCrypto/KEMs/tree/master/module-lattice"
-repository = "https://github.com/RustCrypto/KEMs"
+homepage = "https://github.com/0xMiden/KEMs/tree/miden/module-lattice"
+repository = "https://github.com/0xMiden/KEMs"
 categories = ["cryptography", "mathematics", "no-std"]
 keywords = ["crypto", "lattice", "ntt", "polynomial", "simd"]
 

@@ -12,7 +12,7 @@ use kem::{
     Ciphertext, Decapsulate, Decapsulator, Generate, InvalidKey, Kem, KeyExport, KeyInit,
     KeySizeUser,
 };
-use module_lattice::{
+use miden_module_lattice::{
     MaybeBox,
     ctutils::{Choice, CtEq, CtSelect},
 };

@@ -2,7 +2,7 @@
 
 use core::cell::Cell;
 use hex_literal::hex;
-use ml_kem::{
+use miden_ml_kem::{
     B32, Decapsulate, DecapsulationKey, EncapsulationKey, Fips202, HashSuite, Kem, KeyExport,
     MlKem512, ParameterSet, Seed,
 };

@@ -6,7 +6,7 @@ use crate::{
 };
 use array::sizes::U32;
 use kem::{Ciphertext, Encapsulate, Generate};
-use module_lattice::MaybeBox;
+use miden_module_lattice::MaybeBox;
 use rand_core::CryptoRng;
 
 /// An `EncapsulationKey` provides the ability to encapsulate a shared key so that it can only be

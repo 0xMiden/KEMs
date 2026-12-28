@@ -1,4 +1,4 @@
-# [RustCrypto]: ML-KEM
+# miden-ml-kem
 
 [![crate][crate-image]][crate-link]
 [![Docs][docs-image]][docs-link]
@@ -86,12 +86,12 @@ dual licensed as above, without any additional terms or conditions.
 
 [//]: # (badges)
 
-[crate-image]: https://img.shields.io/crates/v/ml-kem?logo=rust
-[crate-link]: https://crates.io/crates/ml-kem
-[docs-image]: https://docs.rs/ml-kem/badge.svg
-[docs-link]: https://docs.rs/ml-kem/
-[build-image]: https://github.com/RustCrypto/KEMs/actions/workflows/ml-kem.yml/badge.svg
-[build-link]: https://github.com/RustCrypto/KEMs/actions/workflows/ml-kem.yml
+[crate-image]: https://img.shields.io/crates/v/miden-ml-kem?logo=rust
+[crate-link]: https://crates.io/crates/miden-ml-kem
+[docs-image]: https://docs.rs/miden-ml-kem/badge.svg
+[docs-link]: https://docs.rs/miden-ml-kem/
+[build-image]: https://github.com/0xMiden/KEMs/actions/workflows/ml-kem.yml/badge.svg
+[build-link]: https://github.com/0xMiden/KEMs/actions/workflows/ml-kem.yml
 [license-image]: https://img.shields.io/badge/license-Apache2.0/MIT-blue.svg
 [rustc-image]: https://img.shields.io/badge/rustc-1.89+-blue.svg
 [chat-image]: https://img.shields.io/badge/zulip-join_chat-blue.svg

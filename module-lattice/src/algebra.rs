@@ -392,7 +392,7 @@ impl<F: FullySplitNtt<D>, D: ArraySize> NttPolynomial<F, D> {
     /// Use `p * p` when only [`MultiplyNtt`] is known, so the field selects the product.
     ///
     /// ```compile_fail
-    /// use module_lattice::{MultiplyNtt, NttPolynomial};
+    /// use miden_module_lattice::{MultiplyNtt, NttPolynomial};
     /// fn square<F: MultiplyNtt>(p: &NttPolynomial<F>) -> NttPolynomial<F> {
     ///     p.pointwise_mul(p)
     /// }
@@ -537,7 +537,7 @@ impl<F: FullySplitNtt<D>, K: ArraySize, D: ArraySize> NttVector<F, K, D> {
     /// Use `v * v` when only [`MultiplyNtt`] is known, so each term uses the field's product.
     ///
     /// ```compile_fail
-    /// use module_lattice::{ArraySize, MultiplyNtt, NttPolynomial, NttVector};
+    /// use miden_module_lattice::{ArraySize, MultiplyNtt, NttPolynomial, NttVector};
     /// fn dot<F: MultiplyNtt, K: ArraySize>(v: &NttVector<F, K>) -> NttPolynomial<F> {
     ///     v.pointwise_dot(v)
     /// }

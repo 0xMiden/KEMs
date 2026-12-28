@@ -1,38 +1,38 @@
 use crate::{B32, crypto::PrfOutput, param::CbdSamplingSize};
 use array::{Array, ArraySize};
-use module_lattice::{Field, montgomery as arithmetic};
+use miden_module_lattice::{Field, montgomery as arithmetic};
 use sha3::digest::XofReader;
 
 mod montgomery;
 mod parallel;
 
-pub(crate) use module_lattice::ntt::{Ntt, NttInverse};
+pub(crate) use miden_module_lattice::ntt::{Ntt, NttInverse};
 pub(crate) use montgomery::{
     matrix_multiply, matrix_transpose_multiply, multiply_accumulate, prepare,
 };
 
-module_lattice::define_field!(BaseField, u16, u32, u64, 3329);
+miden_module_lattice::define_field!(BaseField, u16, u32, u64, 3329);
 
 pub(crate) type Int = <BaseField as Field>::Int;
 
 /// An element of GF(q).
-pub(crate) type Elem = module_lattice::Elem<BaseField>;
+pub(crate) type Elem = miden_module_lattice::Elem<BaseField>;
 
 /// An element of the ring `R_q`, i.e., a polynomial over `Z_q` of degree 255
-pub(crate) type Polynomial = module_lattice::Polynomial<BaseField>;
+pub(crate) type Polynomial = miden_module_lattice::Polynomial<BaseField>;
 
 /// A vector of polynomials of length `K`.
-pub(crate) type Vector<K> = module_lattice::Vector<BaseField, K>;
+pub(crate) type Vector<K> = miden_module_lattice::Vector<BaseField, K>;
 
 /// An element of the ring `T_q` i.e. a tuple of 128 elements of the direct sum components of `T_q`.
-pub(crate) type NttPolynomial = module_lattice::NttPolynomial<BaseField>;
+pub(crate) type NttPolynomial = miden_module_lattice::NttPolynomial<BaseField>;
 
 /// A vector of K NTT-domain polynomials.
-pub(crate) type NttVector<K> = module_lattice::NttVector<BaseField, K>;
+pub(crate) type NttVector<K> = miden_module_lattice::NttVector<BaseField, K>;
 
 /// A K x K matrix of NTT-domain polynomials.  Each vector represents a row of the matrix, so that
 /// multiplying on the right just requires iteration.
-pub(crate) type NttMatrix<K> = module_lattice::NttMatrix<BaseField, K, K>;
+pub(crate) type NttMatrix<K> = miden_module_lattice::NttMatrix<BaseField, K, K>;
 
 /// SHAKE128 rate in bytes. It is a multiple of 3, so every block holds whole 3-byte groups.
 const SHAKE128_BLOCK_SIZE: usize = 168;
@@ -616,7 +616,7 @@ mod test {
     #[allow(clippy::cast_possible_truncation, reason = "the value is below 256")]
     #[allow(clippy::integer_division_remainder_used, reason = "test inputs")]
     fn byte_decode_12_of_every_value() {
-        use module_lattice::{Encode, EncodedPolynomial};
+        use miden_module_lattice::{Encode, EncodedPolynomial};
 
         for offset in 0..4096u16 {
             let values: [u16; 256] = core::array::from_fn(|i| (offset + 17 * i as u16) % 4096);

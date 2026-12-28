@@ -4,7 +4,7 @@ use array::{
     Array,
     typenum::{U2, U32, U128},
 };
-use module_lattice::{
+use miden_module_lattice::{
     Elem, FullySplitNtt, MultiplyNtt, NttMatrix, NttPolynomial, NttVector, Polynomial, Vector,
     define_field,
     ntt::{Ntt, NttField, NttInverse},

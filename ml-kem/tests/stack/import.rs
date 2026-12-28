@@ -2,7 +2,7 @@
 #![no_main]
 
 use core::{mem::MaybeUninit, panic::PanicInfo};
-use ml_kem::{
+use miden_ml_kem::{
     DecapsulationKey1024, EncapsulationKey1024, ExpandedDecapsulationKey, InvalidKey, Key,
     MlKem1024,
 };

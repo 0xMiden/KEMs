@@ -58,5 +58,5 @@ unused_qualifications = "warn"
 debug = true
 
 [patch.crates-io]
-ml-kem = { path = "./ml-kem" }
-module-lattice = { path = "./module-lattice" }
+miden-ml-kem = { path = "./ml-kem" }
+miden-module-lattice = { path = "./module-lattice" }

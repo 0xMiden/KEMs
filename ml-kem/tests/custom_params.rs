@@ -1,11 +1,11 @@
 //! Regression for custom ciphertext compression widths.
 
 use core::marker::PhantomData;
-use ml_kem::{
+use miden_ml_kem::{
     B32, Decapsulate, DecapsulationKey, EncapsulationKey, Kem, ParameterSet, Seed,
     array::sizes::{U2, U3, U10, U15, U32, U480, U640, U1120},
 };
-use module_lattice::{EncodingSize, VectorEncodingSize};
+use miden_module_lattice::{EncodingSize, VectorEncodingSize};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, PartialOrd, Ord)]
 struct Custom<Du, Dv>(PhantomData<(Du, Dv)>);

@@ -13,16 +13,16 @@ use getrandom::{
     SysRng,
     rand_core::{Rng, UnwrapErr},
 };
-use module_lattice::{
+use miden_module_lattice::{
     Elem, Encode, EncodedPolynomial, EncodedVector, EncodingSize, Field, FixedWidthInt,
     FixedWidthVector, NttPolynomial, NttVector, Polynomial, Vector, byte_decode, byte_encode,
 };
 
 // Field used by ML-KEM.
-module_lattice::define_field!(KyberField, u16, u32, u64, 3329);
+miden_module_lattice::define_field!(KyberField, u16, u32, u64, 3329);
 
 type Int = u16;
-type DecodedValue = module_lattice::DecodedValue<KyberField>;
+type DecodedValue = miden_module_lattice::DecodedValue<KyberField>;
 
 /// A helper trait to construct larger arrays by repeating smaller ones
 trait Repeat<T: Clone, D: ArraySize> {
@@ -145,9 +145,9 @@ fn fixed_width_int_reduces_to_its_width() {
 #[test]
 fn fixed_width_polynomial_preserves_24_bits_in_u32() {
     use array::typenum::U24;
-    use module_lattice::FixedWidthPolynomial;
+    use miden_module_lattice::FixedWidthPolynomial;
 
-    module_lattice::define_field!(DilithiumField, u32, u64, u128, 8_380_417);
+    miden_module_lattice::define_field!(DilithiumField, u32, u64, u128, 8_380_417);
     let mut poly = FixedWidthPolynomial::<DilithiumField, U24>::default();
     poly.0[0] = FixedWidthInt::new(0x01_0000);
     poly.0[255] = FixedWidthInt::new(0xff_ffff);
@@ -161,7 +161,7 @@ fn fixed_width_polynomial_preserves_24_bits_in_u32() {
 #[cfg(feature = "ctutils")]
 #[test]
 fn fixed_width_ct_eq() {
-    use module_lattice::ctutils::CtEq;
+    use miden_module_lattice::ctutils::CtEq;
 
     let a = FixedWidthVector::<KyberField, U2, U12>::default();
     assert!(bool::from(a.ct_eq(&a)));

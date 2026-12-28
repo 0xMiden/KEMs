@@ -76,7 +76,7 @@ impl<F: Field<Int: CtEq>, D: EncodingSize> CtEqSlice for FixedWidthInt<F, D> {}
 ///
 /// ```compile_fail
 /// use array::typenum::U24;
-/// use module_lattice::{Field, FixedWidthPolynomial};
+/// use miden_module_lattice::{Field, FixedWidthPolynomial};
 /// fn polynomial<F: Field<Int = u16>>() {
 ///     let _ = FixedWidthPolynomial::<F, U24>::default();
 /// }
@@ -86,7 +86,7 @@ impl<F: Field<Int: CtEq>, D: EncodingSize> CtEqSlice for FixedWidthInt<F, D> {}
 ///
 /// ```compile_fail
 /// use array::typenum::U17;
-/// use module_lattice::{Field, FixedWidthPolynomial};
+/// use miden_module_lattice::{Field, FixedWidthPolynomial};
 /// fn polynomial<F: Field<Int = u32>>() {
 ///     let _ = FixedWidthPolynomial::<F, U17>::default();
 /// }

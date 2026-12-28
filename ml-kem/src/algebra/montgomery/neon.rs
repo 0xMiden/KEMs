@@ -6,7 +6,7 @@
 use super::{Elem, NttPolynomial, POWERS, Q, canonicalize};
 use array::{Array, typenum::U256};
 use core::arch::aarch64::{int16x8_t, vdupq_n_s16, vmlsq_s16, vqdmulhq_s16, vrshrq_n_s16};
-use module_lattice::simd::{
+use miden_module_lattice::simd::{
     RoundedFactor16,
     neon::{
         self as simd, butterfly16 as butterfly, multiply16 as multiply,

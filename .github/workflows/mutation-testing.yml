@@ -18,8 +18,8 @@ on:
         type: choice
         options:
           - all
-          - ml-kem
-          - module-lattice
+          - miden-ml-kem
+          - miden-module-lattice
           - dhkem
           #- frodo-kem
           - x-wing
@@ -41,16 +41,16 @@ jobs:
       fail-fast: false
       matrix:
         package:
-          - ml-kem
-          - module-lattice
+          - miden-ml-kem
+          - miden-module-lattice
           - dhkem
           #- frodo-kem
           - x-wing
         # Only filter if a specific package was requested via workflow_dispatch
         # For push/pull_request events, inputs.package is undefined, so default to 'all'
         exclude:
-          - package: ${{ (github.event.inputs.package || 'all') != 'all' && (github.event.inputs.package || 'all') != 'ml-kem' && 'ml-kem' || 'NONE' }}
-          - package: ${{ (github.event.inputs.package || 'all') != 'all' && (github.event.inputs.package || 'all') != 'module-lattice' && 'module-lattice' || 'NONE' }}
+          - package: ${{ (github.event.inputs.package || 'all') != 'all' && (github.event.inputs.package || 'all') != 'miden-ml-kem' && 'miden-ml-kem' || 'NONE' }}
+          - package: ${{ (github.event.inputs.package || 'all') != 'all' && (github.event.inputs.package || 'all') != 'miden-module-lattice' && 'miden-module-lattice' || 'NONE' }}
           - package: ${{ (github.event.inputs.package || 'all') != 'all' && (github.event.inputs.package || 'all') != 'dhkem' && 'dhkem' || 'NONE' }}
           #- package: ${{ (github.event.inputs.package || 'all') != 'all' && (github.event.inputs.package || 'all') != 'frodo-kem' && 'frodo-kem' || 'NONE' }}
           - package: ${{ (github.event.inputs.package || 'all') != 'all' && (github.event.inputs.package || 'all') != 'x-wing' && 'x-wing' || 'NONE' }}

@@ -2,10 +2,10 @@
 #![no_std]
 #![no_main]
 
-use module_lattice::montgomery::{self, MontgomeryField, Params, Zetas};
-use module_lattice::{Field, FullySplitNtt, MultiplyNtt, NttPolynomial, Polynomial};
+use miden_module_lattice::montgomery::{self, MontgomeryField, Params, Zetas};
+use miden_module_lattice::{Field, FullySplitNtt, MultiplyNtt, NttPolynomial, Polynomial};
 
-module_lattice::define_field!(DsaField, u32, u64, u128, 8_380_417);
+miden_module_lattice::define_field!(DsaField, u32, u64, u128, 8_380_417);
 
 impl MontgomeryField for DsaField {
     type Lane = i32;

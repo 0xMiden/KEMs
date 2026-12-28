@@ -71,8 +71,8 @@ name = "driver"
 version = "0.0.0"
 dependencies = [
  "checkct_macros",
- "ml-kem",
- "module-lattice",
+ "miden-ml-kem",
+ "miden-module-lattice",
  "rand_core 0.10.1",
  "rand_core 0.6.4",
  "rand_core 0.9.5",
@@ -116,23 +116,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
-name = "ml-kem"
+name = "miden-ml-kem"
 version = "0.3.8"
 dependencies = [
+ "cpufeatures",
  "hybrid-array",
  "keccak",
  "kem",
- "module-lattice",
+ "miden-module-lattice",
  "rand_core 0.10.1",
  "sha3",
  "shake",
 ]
 
 [[package]]
-name = "module-lattice"
+name = "miden-module-lattice"
 version = "0.2.7"
 dependencies = [
- "cpufeatures",
  "ctutils",
  "hybrid-array",
  "num-traits",

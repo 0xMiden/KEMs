@@ -21,7 +21,7 @@
 #![cfg_attr(not(feature = "getrandom"), doc = "```ignore")]
 //! // NOTE: requires the `getrandom` feature is enabled
 //!
-//! use ml_kem::{
+//! use miden_ml_kem::{
 //!     MlKem768,
 //!     kem::{Decapsulate, Encapsulate, Kem}
 //! };

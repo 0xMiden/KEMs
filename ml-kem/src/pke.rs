@@ -15,7 +15,7 @@ use array::{
 };
 use core::fmt;
 use kem::{Ciphertext, InvalidKey};
-use module_lattice::{
+use miden_module_lattice::{
     VectorEncodingSize,
     ctutils::{Choice, CtEq},
 };

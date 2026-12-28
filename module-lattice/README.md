@@ -1,4 +1,4 @@
-# [RustCrypto]: Module Lattice
+# miden-module-lattice
 
 [![crate][crate-image]][crate-link]
 [![Docs][docs-image]][docs-link]
@@ -79,7 +79,7 @@ Field arithmetic requires only this crate. For example, modulo 17,
 `15 + 4 = 2` and `15 * 4 = 9`:
 
 ```rust
-use module_lattice::{Elem, define_field};
+use miden_module_lattice::{Elem, define_field};
 
 define_field!(F17, u16, u32, u64, 17);
 
@@ -93,7 +93,7 @@ The coefficient count is independent of the field. This degree-128 example
 uses the same coefficient arithmetic:
 
 ```rust
-use module_lattice::{Elem, Polynomial, define_field, typenum::U128};
+use miden_module_lattice::{Elem, Polynomial, define_field, typenum::U128};
 
 define_field!(F17, u16, u32, u64, 17);
 let mut polynomial = Polynomial::<F17, U128>::default();
@@ -144,13 +144,13 @@ dual licensed as above, without any additional terms or conditions.
 
 [//]: # (badges)
 
-[crate-image]: https://img.shields.io/crates/v/module-lattice?logo=rust
-[crate-link]: https://crates.io/crates/module-lattice
-[docs-image]: https://docs.rs/module-lattice/badge.svg
-[docs-link]: https://docs.rs/module-lattice/
-[build-image]: https://github.com/RustCrypto/KEMs/actions/workflows/module-lattice.yml/badge.svg
-[build-link]: https://github.com/RustCrypto/KEMs/actions/workflows/module-lattice.yml
-[license-image]: https://img.shields.io/crates/l/module-lattice.svg
+[crate-image]: https://img.shields.io/crates/v/miden-module-lattice?logo=rust
+[crate-link]: https://crates.io/crates/miden-module-lattice
+[docs-image]: https://docs.rs/miden-module-lattice/badge.svg
+[docs-link]: https://docs.rs/miden-module-lattice/
+[build-image]: https://github.com/0xMiden/KEMs/actions/workflows/module-lattice.yml/badge.svg
+[build-link]: https://github.com/0xMiden/KEMs/actions/workflows/module-lattice.yml
+[license-image]: https://img.shields.io/crates/l/miden-module-lattice.svg
 [rustc-image]: https://img.shields.io/badge/rustc-1.87+-blue.svg
 [chat-image]: https://img.shields.io/badge/zulip-join_chat-blue.svg
 [chat-link]: https://rustcrypto.zulipchat.com/#narrow/stream/406484-KEMs
@@ -160,12 +160,12 @@ dual licensed as above, without any additional terms or conditions.
 [//]: # (links)
 
 [RustCrypto]: https://github.com/rustcrypto
-[`ml-kem`]: https://docs.rs/ml-kem
+[`ml-kem`]: https://docs.rs/miden-ml-kem
 [`ml-dsa`]: https://docs.rs/ml-dsa
 [`lav-vrf`]: https://docs.rs/lav-vrf
-[field-docs]: https://docs.rs/module-lattice/latest/module_lattice/trait.Field.html
-[ntt-docs]: https://docs.rs/module-lattice/latest/module_lattice/ntt/index.html
-[montgomery-docs]: https://docs.rs/module-lattice/latest/module_lattice/montgomery/index.html
-[encoding-docs]: https://docs.rs/module-lattice/latest/module_lattice/trait.Encode.html
-[fixed-width-docs]: https://docs.rs/module-lattice/latest/module_lattice/struct.FixedWidthPolynomial.html
-[simd-docs]: https://docs.rs/module-lattice/latest/module_lattice/simd/index.html
+[field-docs]: https://docs.rs/miden-module-lattice/latest/miden_module_lattice/trait.Field.html
+[ntt-docs]: https://docs.rs/miden-module-lattice/latest/miden_module_lattice/ntt/index.html
+[montgomery-docs]: https://docs.rs/miden-module-lattice/latest/miden_module_lattice/montgomery/index.html
+[encoding-docs]: https://docs.rs/miden-module-lattice/latest/miden_module_lattice/trait.Encode.html
+[fixed-width-docs]: https://docs.rs/miden-module-lattice/latest/miden_module_lattice/struct.FixedWidthPolynomial.html
+[simd-docs]: https://docs.rs/miden-module-lattice/latest/miden_module_lattice/simd/index.html

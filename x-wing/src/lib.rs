@@ -36,7 +36,7 @@ pub use kem::{
 };
 
 use core::fmt::{self, Debug};
-use ml_kem::{
+use miden_ml_kem::{
     FromSeed, MlKem768,
     array::{
         Array, ArrayN, AsArrayRef,

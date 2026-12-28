@@ -9,7 +9,7 @@ use array::{
     Array, ArraySize,
     typenum::{U1, U256},
 };
-use module_lattice::{
+use miden_module_lattice::{
     Field, MultiplyNtt,
     montgomery::{self, Lane, MontgomeryField, Params, canonicalize},
 };
@@ -22,7 +22,7 @@ use module_lattice::{
         target_feature = "neon"
     ))
 ))]
-use module_lattice::montgomery::Zetas;
+use miden_module_lattice::montgomery::Zetas;
 
 #[cfg(all(
     any(target_arch = "x86", target_arch = "x86_64"),
@@ -43,7 +43,7 @@ mod neon;
 ))]
 cpufeatures::new!(avx2_cpuid, "avx2");
 
-impl module_lattice::ntt::NttField for BaseField {
+impl miden_module_lattice::ntt::NttField for BaseField {
     #[inline]
     fn forward(f: &Polynomial) -> NttPolynomial {
         ntt(&f.0)

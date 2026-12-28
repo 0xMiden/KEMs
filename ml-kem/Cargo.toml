@@ -1,5 +1,5 @@
 [package]
-name = "ml-kem"
+name = "miden-ml-kem"
 description = """
 Pure Rust implementation of the Module-Lattice-Based Key-Encapsulation Mechanism Standard
 (formerly known as Kyber) as described in FIPS 203
@@ -9,26 +9,26 @@ edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0 OR MIT"
 readme = "README.md"
-homepage = "https://github.com/RustCrypto/KEMs/tree/master/ml-kem"
-repository = "https://github.com/RustCrypto/KEMs"
+homepage = "https://github.com/0xMiden/KEMs/tree/miden/ml-kem"
+repository = "https://github.com/0xMiden/KEMs"
 categories = ["cryptography", "no-std"]
 keywords = ["crypto", "kyber", "lattice", "post-quantum"]
 exclude = ["tests/key-gen.rs", "tests/key-gen.json", "tests/encap-decap.rs", "tests/encap-decap.json"]
 
 [features]
 default = ["alloc"]
-alloc = ["module-lattice/alloc", "pkcs8?/alloc"]
+alloc = ["miden-module-lattice/alloc", "pkcs8?/alloc"]
 
 getrandom = ["kem/getrandom"]
 hazmat = []
 encapsulation-components = ["alloc"]
 pem = ["pkcs8/pem"]
 pkcs8 = ["dep:const-oid", "dep:pkcs8"]
-zeroize = ["module-lattice/zeroize", "dep:zeroize", "sha3/zeroize", "shake/zeroize"]
+zeroize = ["miden-module-lattice/zeroize", "dep:zeroize", "sha3/zeroize", "shake/zeroize"]
 
 [dependencies]
 array = { version = "0.4.8", package = "hybrid-array", features = ["ctutils", "extra-sizes"] }
-module-lattice = { version = "0.2.7", path = "../module-lattice", features = ["ctutils"] }
+miden-module-lattice = { version = "0.2.7", path = "../module-lattice", features = ["ctutils"] }
 kem = "0.3"
 keccak = { version = "0.2.3", features = ["parallel"] }
 rand_core = "0.10"

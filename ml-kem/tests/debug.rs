@@ -1,7 +1,7 @@
 //! `Debug` output tests.
 
 use core::fmt::Debug;
-use ml_kem::{Kem, MlKem512, MlKem768, MlKem1024, Seed, kem::Decapsulator};
+use miden_ml_kem::{Kem, MlKem512, MlKem768, MlKem1024, Seed, kem::Decapsulator};
 
 fn debug_redaction_test<K>()
 where

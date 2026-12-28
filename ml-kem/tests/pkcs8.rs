@@ -5,7 +5,7 @@
 
 use core::fmt::Debug;
 use getrandom::SysRng;
-use ml_kem::{Kem, MlKem512, MlKem768, MlKem1024, Seed, kem::KeyExport};
+use miden_ml_kem::{Kem, MlKem512, MlKem768, MlKem1024, Seed, kem::KeyExport};
 use pkcs8::{
     DecodePrivateKey, DecodePublicKey, EncodePrivateKey, EncodePublicKey, PrivateKeyInfoRef,
     SubjectPublicKeyInfoRef,

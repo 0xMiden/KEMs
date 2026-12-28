@@ -15,19 +15,19 @@ objdump="$(rustc --print sysroot)/lib/rustlib/$host/bin/llvm-objdump"
 # demangle the Rust symbol names.
 cargo_args=(--locked --release --lib --no-default-features --target "$target")
 rustc_args=(-Ctarget-cpu=cortex-m3 -Ccodegen-units=1 -Clink-dead-code -Csymbol-mangling-version=v0)
-for crate in ml-kem module-lattice; do
+for crate in miden-ml-kem miden-module-lattice; do
     cargo rustc -p "$crate" "${cargo_args[@]}" -- "${rustc_args[@]}" --emit="obj=$work/$crate.o"
 done
-"$objdump" -d --demangle --no-show-raw-insn "$work/ml-kem.o" "$work/module-lattice.o" > "$work/library.asm"
+"$objdump" -d --demangle --no-show-raw-insn "$work/miden-ml-kem.o" "$work/miden-module-lattice.o" > "$work/library.asm"
 
 # Inspect coefficient arithmetic. Table constructors may multiply public parameters.
 echo 'Checking ML-KEM Montgomery arithmetic for Cortex-M3'
-sed -En -e '/^[[:xdigit:]]+ <ml_kem::algebra::montgomery::/,/^$/p' \
-        -e '/^[[:xdigit:]]+ <module_lattice::montgomery::.*<ml_kem::algebra::BaseField/,/^$/p' \
-        -e '/^[[:xdigit:]]+ <<i[0-9]+ as module_lattice::montgomery::Lane>::/,/^$/p' \
+sed -En -e '/^[[:xdigit:]]+ <miden_ml_kem::algebra::montgomery::/,/^$/p' \
+        -e '/^[[:xdigit:]]+ <miden_module_lattice::montgomery::.*<miden_ml_kem::algebra::BaseField/,/^$/p' \
+        -e '/^[[:xdigit:]]+ <<i[0-9]+ as miden_module_lattice::montgomery::Lane>::/,/^$/p' \
         "$work/library.asm" > "$work/kem-and-lanes.asm"
 for symbol in ntt ntt_inverse; do
-    if ! grep -Fq "<ml_kem::algebra::montgomery::$symbol>:" "$work/kem-and-lanes.asm"; then
+    if ! grep -Fq "<miden_ml_kem::algebra::montgomery::$symbol>:" "$work/kem-and-lanes.asm"; then
         echo "Missing ML-KEM $symbol in Cortex-M3 disassembly" >&2
         exit 1
     fi
@@ -35,7 +35,7 @@ done
 listings=("$work/kem-and-lanes.asm")
 
 # Check the linked ML-DSA transforms, including any out-of-line helpers.
-grep -Fq '<<i32 as module_lattice::montgomery::Lane>::' "$work/library.asm"
+grep -Fq '<<i32 as miden_module_lattice::montgomery::Lane>::' "$work/library.asm"
 echo 'Checking the ML-DSA forward NTT, inverse NTT and dot product'
 libs="$CARGO_TARGET_DIR/$target/release"
 # Cargo versions use different layouts for transitive dependencies.
@@ -45,7 +45,7 @@ while IFS= read -r -d '' rlib; do
 done < <(find "$libs" -name '*.rlib' -print0)
 rustc --edition=2024 --target "$target" -Ctarget-cpu=cortex-m3 -Copt-level=3 -Cpanic=abort \
     -Clink-arg=--entry=cortex_m3_dsa "${search_paths[@]}" \
-    --extern "module_lattice=$libs/libmodule_lattice.rlib" \
+    --extern "miden_module_lattice=$libs/libmiden_module_lattice.rlib" \
     checkct/cortex-m3/ml_dsa.rs -o "$work/ml-dsa"
 "$objdump" -d --demangle --no-show-raw-insn "$work/ml-dsa" > "$work/ml-dsa.asm"
 grep -Fq '<cortex_m3_dsa>:' "$work/ml-dsa.asm"

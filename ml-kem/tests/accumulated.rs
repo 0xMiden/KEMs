@@ -11,8 +11,8 @@
 
 use hex_literal::hex;
 #[allow(deprecated)]
-use ml_kem::ExpandedKeyEncoding;
-use ml_kem::{
+use miden_ml_kem::ExpandedKeyEncoding;
+use miden_ml_kem::{
     B32, Seed,
     kem::{Decapsulate, KeyExport, KeyInit},
 };
@@ -31,7 +31,7 @@ macro_rules! accumulated_test {
                 // `d || z`
                 let mut seed = Seed::default();
                 rng.read(&mut seed);
-                let dk = ml_kem::$module::DecapsulationKey::new(&seed);
+                let dk = miden_ml_kem::$module::DecapsulationKey::new(&seed);
                 let ek = dk.encapsulation_key();
                 accumulator.update(&ek.to_bytes());
                 accumulator.update(&dk.to_expanded_bytes());
@@ -43,7 +43,7 @@ macro_rules! accumulated_test {
                 accumulator.update(&ct);
                 accumulator.update(&k);
 
-                let mut random_ct = ml_kem::$module::Ciphertext::default();
+                let mut random_ct = miden_ml_kem::$module::Ciphertext::default();
                 rng.read(&mut random_ct);
                 accumulator.update(&dk.decapsulate(&random_ct));
             }

@@ -11,7 +11,7 @@ use crate::{
 use array::sizes::{U2, U3};
 use array::{Array, ArraySize};
 use core::any::TypeId;
-use module_lattice::Truncate;
+use miden_module_lattice::Truncate;
 
 fn is_fips202<S: HashSuite>(_: &S) -> bool {
     TypeId::of::<S>() == TypeId::of::<Fips202>()

@@ -24,7 +24,7 @@
 //! transform representations cannot be mixed.
 //!
 //! ```
-//! use module_lattice::{Polynomial, ntt::{Ntt, NttField, NttInverse}};
+//! use miden_module_lattice::{Polynomial, ntt::{Ntt, NttField, NttInverse}};
 //!
 //! fn multiply<F: NttField>(a: &Polynomial<F>, b: &Polynomial<F>) -> Polynomial<F> {
 //!     (&a.ntt() * &b.ntt()).ntt_inverse()

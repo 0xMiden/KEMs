@@ -9,7 +9,7 @@ use array::{Array, typenum::U256};
 use core::arch::x86 as arch;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64 as arch;
-use module_lattice::simd::{
+use miden_module_lattice::simd::{
     MontgomeryFactor16,
     avx2::{
         self as simd, butterfly16 as butterfly, interleave_64 as swap_quarters,
@@ -245,7 +245,7 @@ pub(super) fn ntt_inverse(input: &Array<Elem, U256>) -> Array<Elem, U256> {
 mod tests {
     use super::super::{BaseField, avx2_cpuid, barrett_reduce};
     use super::*;
-    use module_lattice::montgomery::{MontgomeryField, fqmul};
+    use miden_module_lattice::montgomery::{MontgomeryField, fqmul};
 
     /// Calls `check` with every `i16` and the lane `f` returns for it.
     #[target_feature(enable = "avx2")]

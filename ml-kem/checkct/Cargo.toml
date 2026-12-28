@@ -7,4 +7,4 @@ debug = true
 panic = "abort"
 
 [patch.crates-io]
-module-lattice = { path = "../../module-lattice" }
+miden-module-lattice = { path = "../../module-lattice" }
