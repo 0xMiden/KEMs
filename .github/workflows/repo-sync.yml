@@ -39,6 +39,12 @@ jobs:
           git init --quiet "$work"
           git -C "$work" remote add upstream https://github.com/RustCrypto/KEMs.git
           git -C "$work" fetch --no-tags --quiet upstream master
+          upstream_sha="$(git -C "$work" rev-parse FETCH_HEAD)"
+          remote_sha="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/master | cut -f1)"
+          if [[ "$upstream_sha" == "$remote_sha" ]]; then
+            echo "master already matches ${upstream_sha}; nothing to sync"
+            exit 0
+          fi
           git -C "$work" push --quiet --force \
             "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             FETCH_HEAD:refs/heads/master

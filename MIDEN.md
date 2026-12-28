@@ -12,7 +12,8 @@ It keeps two long-lived branches:
 
 1. `master` is only ever written by the sync workflow
    (`.github/workflows/repo-sync.yml`), which fetches `RustCrypto/KEMs:master`
-   and force-pushes it to `master` with `REPO_SYNC_TOKEN` every 15 minutes.
+   and force-pushes it to `master` with `REPO_SYNC_TOKEN` every 15 minutes
+   (no-op exit when `master` already matches upstream, which needs no token).
    Upstream fixes to crates, dependencies and CI therefore reach the fork with
    no pull requests of ours.
 2. `miden` must remain a **linear** series of commits on top of `master`:
