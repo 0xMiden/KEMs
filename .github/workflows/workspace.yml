@@ -6,7 +6,7 @@ on:
       - README.md
   push:
     branches:
-      - master
+      - miden
     paths-ignore:
       - README.md
 

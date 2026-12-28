@@ -7,7 +7,7 @@ on:
       - "frodo-kem/**"
       - "Cargo.*"
   push:
-    branches: master
+    branches: miden
 
 env:
   CARGO_INCREMENTAL: 0

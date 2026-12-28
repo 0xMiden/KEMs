@@ -8,7 +8,7 @@ on:
       - "x-wing/**"
       - "Cargo.*"
   push:
-    branches: master
+    branches: miden
 
 defaults:
   run:

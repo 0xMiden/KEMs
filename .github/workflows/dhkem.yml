@@ -7,7 +7,7 @@ on:
       - "dhkem/**"
       - "Cargo.*"
   push:
-    branches: master
+    branches: miden
 
 defaults:
   run:

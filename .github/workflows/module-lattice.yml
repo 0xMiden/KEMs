@@ -7,7 +7,7 @@ on:
       - "module-lattice/**"
       - "Cargo.*"
   push:
-    branches: master
+    branches: miden
 
 defaults:
   run:
