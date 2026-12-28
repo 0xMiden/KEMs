@@ -1,0 +1,19 @@
+# Ignore actionlint findings in workflows inherited verbatim from
+# RustCrypto/KEMs:master: those are upstream's to fix, and edits here would
+# conflict on every rebase of `miden` onto `master` (see MIDEN.md).
+paths:
+  .github/workflows/dhkem.yml:
+    ignore:
+      - 'condition "false" is always evaluated to false'
+  .github/workflows/hqc-kem.yml:
+    ignore:
+      - 'condition "false" is always evaluated to false'
+  .github/workflows/sntrup-kem.yml:
+    ignore:
+      - 'condition "false" is always evaluated to false'
+  .github/workflows/x-wing.yml:
+    ignore:
+      - 'condition "false" is always evaluated to false'
+  .github/workflows/publish.yml:
+    ignore:
+      - 'shellcheck reported issue in this script: SC2053:.+'

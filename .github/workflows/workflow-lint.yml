@@ -1,0 +1,37 @@
+name: Lint workflows
+
+# Runs actionlint (+shellcheck), pinact and zizmor over the repository's
+# workflows through argumentcomputer/ci-workflows' lint-workflows action.
+# `.github/zizmor.yml`, `.github/actionlint.yaml` and `.github/pinact.yaml`
+# exempt the workflows inherited verbatim from RustCrypto/KEMs:master: those
+# are upstream's to fix, and edits here would conflict on every rebase.
+
+on:
+  pull_request:
+    paths:
+      - ".github/**"
+  push:
+    branches:
+      - miden
+    paths:
+      - ".github/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: argumentcomputer/ci-workflows/.github/actions/lint-workflows@2a6b43be08a6dab790e870c1717b79be2d6e70bc # main
+        with:
+          zizmor-config: .github/zizmor.yml

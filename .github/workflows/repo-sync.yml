@@ -1,0 +1,50 @@
+name: Sync master with upstream RustCrypto/KEMs
+
+# Keeps 0xMiden/KEMs:master an exact mirror of RustCrypto/KEMs:master.
+# `miden` is the default branch and is rebased on top of `master`
+# (see MIDEN.md); nothing in this fork should be committed on `master`.
+#
+# A token carrying the `workflows` permission is required: upstream commits
+# regularly touch `.github/workflows/`, which GITHUB_TOKEN is not allowed to
+# push. Set the REPO_SYNC_TOKEN secret to a GitHub App installation token or a
+# fine-grained PAT with Contents: read/write and Workflows: read/write.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: repo-sync-master
+  cancel-in-progress: false
+
+jobs:
+  repo-sync:
+    name: Hard-reset master to RustCrypto/KEMs:master
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - name: Sync master from upstream
+        env:
+          GH_TOKEN: ${{ secrets.REPO_SYNC_TOKEN || github.token }}
+        run: |
+          gh repo sync "$GITHUB_REPOSITORY" \
+            --source RustCrypto/KEMs \
+            --branch master \
+            --force
+
+      - name: Open an issue asking for a manual sync
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.REPO_SYNC_TOKEN || github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create \
+            --title "chore: manual sync of master from RustCrypto/KEMs required" \
+            --body "The scheduled sync of \`master\` from [RustCrypto/KEMs](https://github.com/RustCrypto/KEMs) failed.
+
+          The usual cause is an upstream change under \`.github/workflows/\`, which \`GITHUB_TOKEN\` is not allowed to push. Review the incoming changes, then sync manually with the \"Sync fork\" button or a token carrying the \`workflow\` scope. Close this issue once the branch is synced.
+
+          Failed run: $RUN_URL"

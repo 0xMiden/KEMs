@@ -1,0 +1,64 @@
+name: miden rebased on master
+
+# `miden` must remain a linear series of commits on top of `master`, which
+# mirrors RustCrypto/KEMs:master (see MIDEN.md). This guard runs on every
+# update to `miden`, and on pull requests targeting it, so a branch that is
+# not based on the current mirror or that carries merge commits is rejected
+# before it lands.
+
+on:
+  pull_request:
+    branches:
+      - miden
+  push:
+    branches:
+      - miden
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  rebased:
+    name: miden is rebased on master
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check miden sits on top of master
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --quiet origin master
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            target_ref="origin/pr/$PR_NUMBER"
+            git fetch --no-tags --quiet origin "pull/$PR_NUMBER/head:$target_ref"
+            what="this pull request"
+          else
+            target_ref="origin/miden"
+            git fetch --no-tags --quiet origin miden
+            what="miden"
+          fi
+          master_sha="$(git rev-parse origin/master)"
+          target_sha="$(git rev-parse "$target_ref")"
+          base_sha="$(git merge-base "$master_sha" "$target_sha")"
+          if [ "$base_sha" != "$master_sha" ]; then
+            echo "::error::$what ($target_sha) is not rebased on master ($master_sha); merge-base is $base_sha. Rebase onto origin/master."
+            exit 1
+          fi
+          merges="$(git rev-list --merges "$master_sha..$target_sha")"
+          if [ -n "$merges" ]; then
+            echo "::error::$what contains merge commits; keep miden a linear series on top of master (use \"Rebase and merge\" or \"Squash and merge\"):"
+            echo "$merges"
+            exit 1
+          fi
+          commits="$(git rev-list --count "$master_sha..$target_sha")"
+          echo "$what is $commits commit(s) on top of master $master_sha"

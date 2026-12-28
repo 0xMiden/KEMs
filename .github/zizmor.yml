@@ -1,0 +1,49 @@
+# Findings in workflows inherited verbatim from RustCrypto/KEMs:master are
+# ignored. `master` mirrors upstream and `miden` rebases on top of it, so
+# fixes to upstream-owned files would be overwritten on sync or conflict on
+# every rebase. The Miden-owned workflows (repo-sync.yml, miden-rebase.yml,
+# workflow-lint.yml) are held to the lint.
+rules:
+  dependabot-cooldown:
+    ignore:
+      - dependabot.yml
+  artipacked:
+    ignore:
+      - dhkem.yml
+      - frodo-kem.yml
+      - hqc-kem.yml
+      - ml-kem.yml
+      - module-lattice.yml
+      - publish.yml
+      - sntrup-kem.yml
+      - workspace.yml
+      - x-wing.yml
+  excessive-permissions:
+    ignore:
+      - dhkem.yml
+      - frodo-kem.yml
+      - hqc-kem.yml
+      - ml-kem.yml
+      - module-lattice.yml
+      - sntrup-kem.yml
+      - workspace.yml
+      - x-wing.yml
+  template-injection:
+    ignore:
+      - publish.yml
+  ref-version-mismatch:
+    ignore:
+      - mutation-testing.yml
+  unpinned-uses:
+    ignore:
+      - dhkem.yml
+      - frodo-kem.yml
+      - hqc-kem.yml
+      - ml-kem.yml
+      - module-lattice.yml
+      - mutation-testing.yml
+      - publish.yml
+      - sntrup-kem.yml
+      - vectorlint.yml
+      - workspace.yml
+      - x-wing.yml

@@ -1,0 +1,18 @@
+# pinact only checks the Miden-owned workflows. Upstream's workflows use
+# moving refs (RustCrypto/actions@master, dtolnay/rust-toolchain@master, ...)
+# on purpose; pinning them here would be overwritten on sync and conflict on
+# every rebase of `miden` onto `master` (see MIDEN.md).
+#
+# Add every new Miden-owned workflow to `files` so it is checked and pinned.
+version: 3
+files:
+  - pattern: .github/workflows/miden-rebase.yml
+  - pattern: .github/workflows/repo-sync.yml
+  - pattern: .github/workflows/workflow-lint.yml
+
+rules:
+  # argumentcomputer/ci-workflows publishes no tags, so the action is pinned to
+  # a commit on `main` and cannot carry a verifiable version comment.
+  - ignore: true
+    conditions:
+      - expr: ActionRepoFullName == "argumentcomputer/ci-workflows"
