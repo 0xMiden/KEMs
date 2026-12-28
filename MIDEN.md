@@ -183,7 +183,9 @@ Applied:
    `chore: manual sync of master from RustCrypto/KEMs required` issue.
    `GITHUB_TOKEN` is the fallback when the secret is unset, but it cannot
    push upstream changes under `.github/workflows/`. Rotate the PAT before
-   it expires.
+   it expires. `gh workflow run repo-sync.yml -f probe=true` probes the
+   token's Contents and Workflows write access on demand (creates and
+   deletes a throwaway ref and branch) without touching `master`.
 
 Still required:
 

@@ -17,6 +17,14 @@ on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
+    inputs:
+      probe:
+        description: >-
+          Only probe the REPO_SYNC_TOKEN permissions (creates and deletes a
+          throwaway ref and branch) and skip the sync.
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: repo-sync-master
@@ -30,7 +38,52 @@ jobs:
       contents: read
       issues: write
     steps:
+      - name: Probe REPO_SYNC_TOKEN permissions
+        if: ${{ inputs.probe }}
+        env:
+          SYNC_TOKEN: ${{ secrets.REPO_SYNC_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          status=0
+          probe_ref="refs/heads/sync-probe-${GITHUB_RUN_ID}"
+
+          if GH_TOKEN="$SYNC_TOKEN" gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+               -f "ref=${probe_ref}" -f "sha=${GITHUB_SHA}" --jq .ref >/dev/null 2>&1; then
+            echo "Contents: write -> ok"
+            GH_TOKEN="$SYNC_TOKEN" gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/${probe_ref}" >/dev/null 2>&1 || true
+          else
+            echo "::error::REPO_SYNC_TOKEN cannot create refs on ${GITHUB_REPOSITORY}: Contents: read and write is required"
+            status=1
+          fi
+
+          work="$RUNNER_TEMP/probe"
+          mkdir -p "$work"
+          git init --quiet "$work"
+          git -C "$work" fetch --no-tags --quiet "https://github.com/${GITHUB_REPOSITORY}.git" master
+          git -C "$work" switch --quiet --detach FETCH_HEAD
+          mkdir -p "$work/.github/workflows"
+          printf 'name: sync-probe\non: workflow_dispatch\njobs: {}\n' \
+            > "$work/.github/workflows/sync-probe-${GITHUB_RUN_ID}.yml"
+          git -C "$work" add ".github/workflows/sync-probe-${GITHUB_RUN_ID}.yml"
+          git -C "$work" -c user.name=sync-probe -c user.email=sync-probe@users.noreply.github.com \
+            commit --quiet -m "probe workflows permission"
+          probe_branch="sync-probe-${GITHUB_RUN_ID}"
+          if git -C "$work" push --quiet \
+               "https://x-access-token:${SYNC_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+               "HEAD:refs/heads/${probe_branch}" 2>"$RUNNER_TEMP/probe-push.err"; then
+            echo "Workflows: write -> ok"
+          else
+            echo "::error::REPO_SYNC_TOKEN cannot push workflow files: Workflows: read and write is required"
+            tail -n 5 "$RUNNER_TEMP/probe-push.err" || true
+            status=1
+          fi
+          GH_TOKEN="$SYNC_TOKEN" gh api --method DELETE \
+            "repos/${GITHUB_REPOSITORY}/git/refs/heads/${probe_branch}" >/dev/null 2>&1 || true
+
+          exit "$status"
+
       - name: Sync master from upstream
+        if: ${{ !inputs.probe }}
         env:
           GH_TOKEN: ${{ secrets.REPO_SYNC_TOKEN || github.token }}
         run: |
@@ -51,7 +104,7 @@ jobs:
             FETCH_HEAD:refs/heads/master
 
       - name: Report sync failure
-        if: failure()
+        if: ${{ failure() && !inputs.probe }}
         env:
           GH_TOKEN: ${{ github.token }}
           SYNC_TOKEN: ${{ secrets.REPO_SYNC_TOKEN || github.token }}
