@@ -1,0 +1,219 @@
+# Adapted from miden-vm's `.github/actions/workspace-release` action, trimmed
+# down to the two crates Miden owns in this workspace.
+name: release-crates
+description: >-
+  Dry-run or publish the Miden-owned crates of this workspace with cargo.
+
+inputs:
+  mode:
+    description: "Release mode: dry-run or publish"
+    required: true
+    default: "dry-run"
+  packages:
+    description: >-
+      Comma, space, or newline separated packages to release. Empty releases
+      the Miden-owned crates (miden-ml-kem, miden-module-lattice).
+    required: false
+    default: ""
+  token:
+    description: "Publication token, available only to the upload step."
+    required: false
+    default: ""
+  allow_existing:
+    description: >-
+      If true, exclude crate versions that already exist on crates.io and
+      publish the remaining selected crates.
+    required: false
+    default: "false"
+
+outputs:
+  packages:
+    description: Space-separated packages that are about to be (or were) uploaded.
+    value: ${{ steps.release.outputs.packages }}
+
+runs:
+  using: composite
+  steps:
+    - name: Release workspace crates
+      id: release
+      shell: bash
+      env:
+        CARGO_REGISTRY_TOKEN: ${{ inputs.token }}
+        RELEASE_MODE: ${{ inputs.mode }}
+        RELEASE_PACKAGES: ${{ inputs.packages }}
+        RELEASE_ALLOW_EXISTING: ${{ inputs.allow_existing }}
+      run: |
+        set -euo pipefail
+
+        case "$RELEASE_MODE" in
+          dry-run | publish) ;;
+          *)
+            echo "error: unsupported release mode '$RELEASE_MODE'; expected dry-run or publish" >&2
+            exit 2
+            ;;
+        esac
+
+        case "$RELEASE_ALLOW_EXISTING" in
+          true | false) ;;
+          *)
+            echo "error: unsupported allow_existing value '$RELEASE_ALLOW_EXISTING'; expected true or false" >&2
+            exit 2
+            ;;
+        esac
+
+        for cmd in cargo jq; do
+          if ! command -v "$cmd" >/dev/null 2>&1; then
+            echo "error: required command '$cmd' is not installed or not in PATH" >&2
+            exit 1
+          fi
+        done
+
+        # Crates Miden owns and publishes from this workspace. Everything else
+        # is carried from upstream RustCrypto/KEMs and never published here.
+        miden_packages=(miden-ml-kem miden-module-lattice)
+
+        github_output="${GITHUB_OUTPUT:-/dev/null}"
+        metadata_json="$(cargo metadata --locked --no-deps --format-version 1)"
+
+        all_publishable_packages() {
+          printf '%s' "$metadata_json" \
+            | jq -r '
+              . as $m
+              | $m.packages[]
+              | select((.id as $id | $m.workspace_members | index($id)) and .publish != [])
+              | .name
+            '
+        }
+
+        all_workspace_packages() {
+          printf '%s' "$metadata_json" \
+            | jq -r '
+              . as $m
+              | $m.packages[]
+              | select(.id as $id | $m.workspace_members | index($id))
+              | .name
+            '
+        }
+
+        package_version() {
+          local package="$1"
+          printf '%s' "$metadata_json" \
+            | jq -er --arg package "$package" '
+              . as $m
+              | $m.packages[]
+              | select(.name == $package and (.id as $id | $m.workspace_members | index($id)))
+              | select(.publish != [])
+              | .version
+            '
+        }
+
+        is_selected_package() {
+          local package="$1"
+          local selected
+
+          for selected in "${selected_packages[@]}"; do
+            if [[ "$selected" == "$package" ]]; then
+              return 0
+            fi
+          done
+
+          return 1
+        }
+
+        selected_packages=()
+        add_packages() {
+          local line word
+          while IFS= read -r line; do
+            line="${line%%#*}"
+            line="${line//,/ }"
+            for word in $line; do
+              selected_packages+=("$word")
+            done
+          done
+        }
+
+        add_packages <<< "$RELEASE_PACKAGES"
+        if [[ ${#selected_packages[@]} -eq 0 ]]; then
+          selected_packages=("${miden_packages[@]}")
+        fi
+
+        duplicate_packages="$(
+          printf '%s\n' "${selected_packages[@]}" | sort | uniq -d
+        )"
+        if [[ -n "$duplicate_packages" ]]; then
+          echo "error: duplicate package(s) selected:" >&2
+          printf '%s\n' "$duplicate_packages" | sed 's/^/  - /' >&2
+          exit 1
+        fi
+
+        for package in "${selected_packages[@]}"; do
+          if ! package_version "$package" >/dev/null; then
+            echo "error: '$package' is not a publishable workspace package" >&2
+            echo "publishable packages:" >&2
+            all_publishable_packages | sed 's/^/  - /' >&2
+            exit 1
+          fi
+          if [[ " ${miden_packages[*]} " != *" $package "* ]]; then
+            echo "error: '$package' is not one of the Miden-owned crates (${miden_packages[*]})" >&2
+            exit 1
+          fi
+        done
+
+        echo "Release mode: $RELEASE_MODE"
+        echo "Selected packages:"
+        remaining_packages=()
+        already_published_packages=()
+
+        for package in "${selected_packages[@]}"; do
+          version="$(package_version "$package")"
+
+          if cargo info --quiet --registry crates-io "${package}@${version}" >/dev/null 2>&1; then
+            if [[ "$RELEASE_ALLOW_EXISTING" == "true" ]]; then
+              echo "  - $package v$version already exists on crates.io; excluding it."
+              already_published_packages+=("$package")
+            else
+              echo "error: $package v$version already exists on crates.io" >&2
+              echo "Bump its version, remove it from the selected packages, or rerun with allow_existing=true to resume a partial publish." >&2
+              exit 1
+            fi
+          else
+            echo "  - $package v$version"
+            remaining_packages+=("$package")
+          fi
+        done
+
+        if [[ ${#remaining_packages[@]} -eq 0 ]]; then
+          echo "All selected publishable crates already exist on crates.io."
+          printf 'packages=\n' >> "$github_output"
+          exit 0
+        fi
+
+        echo "Publishing crates that are not yet on crates.io:"
+        printf '  %s\n' "${remaining_packages[@]}"
+
+        publish_cmd=(cargo publish --workspace --locked)
+        if [[ "$RELEASE_MODE" == "dry-run" ]]; then
+          publish_cmd+=(--dry-run)
+        else
+          # Cargo's index wait is unstable; enable it only for this upload,
+          # without compilation (packages were verified without credentials).
+          publish_cmd=(env RUSTC_BOOTSTRAP=1 "${publish_cmd[@]}" -Zpublish-timeout --config publish.timeout=300 --no-verify)
+        fi
+
+        # Only the selected packages are published, in workspace dependency
+        # order (miden-module-lattice before miden-ml-kem).
+        while IFS= read -r package; do
+          if ! is_selected_package "$package"; then
+            publish_cmd+=(--exclude "$package")
+          fi
+        done < <(all_workspace_packages)
+
+        if [[ ${#already_published_packages[@]} -gt 0 ]]; then
+          for package in "${already_published_packages[@]}"; do
+            publish_cmd+=(--exclude "$package")
+          done
+        fi
+
+        printf 'packages=%s\n' "${remaining_packages[*]}" >> "$github_output"
+
+        "${publish_cmd[@]}"

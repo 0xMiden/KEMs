@@ -1,0 +1,159 @@
+name: Publish Miden crates to crates.io
+
+# Keep this workflow file name stable: crates.io trusted publishing is
+# configured against the repository, this workflow and the `release`
+# environment. Like miden-vm's workspace-publish workflow, the manual dispatch
+# is the release path: it verifies the packages without credentials, publishes
+# them from the `release` environment via crates.io trusted publishing, and
+# only then tags the release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: >-
+          Comma, space, or newline separated packages to publish. Empty
+          publishes the Miden-owned crates (miden-ml-kem, miden-module-lattice).
+        required: false
+        default: ""
+        type: string
+      allow_existing:
+        description: >-
+          Skip crate versions that already exist on crates.io and publish the
+          remaining selected crates.
+        required: false
+        default: true
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  verify-packages:
+    name: verify release packages without publication credentials
+    if: ${{ github.repository_owner == '0xMiden' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install stable Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+
+      - name: Clean packaging state
+        run: |
+          rm -rf target/package
+          rm -rf ~/.cargo/registry/cache
+          rm -rf ~/.cargo/registry/index
+          rm -rf ~/.cargo/registry/src
+
+      - name: Dry-run verification of the release packages
+        uses: $/.github/actions/release-crates
+        with:
+          mode: dry-run
+          packages: ${{ inputs.packages || '' }}
+          allow_existing: ${{ inputs.allow_existing }}
+
+  publish:
+    name: publish release packages
+    needs: [verify-packages]
+    if: ${{ github.repository_owner == '0xMiden' }}
+    runs-on: ubuntu-latest
+    environment: release
+    outputs:
+      packages: ${{ steps.release.outputs.packages }}
+    permissions:
+      contents: read
+      id-token: write # Required for OIDC token exchange with crates.io
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install stable Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+
+      - name: Revalidate release ref before publication
+        env:
+          RELEASE_BRANCH: miden
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/heads/$RELEASE_BRANCH"
+          [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" == "$RELEASE_SHA" ]]
+          [[ "$(git rev-parse HEAD)" == "$RELEASE_SHA" ]]
+
+      - name: Authenticate with crates.io
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      - name: Publish release packages
+        id: release
+        uses: $/.github/actions/release-crates
+        with:
+          mode: publish
+          packages: ${{ inputs.packages || '' }}
+          allow_existing: ${{ inputs.allow_existing }}
+          token: ${{ steps.auth.outputs.token }}
+
+  tag-release:
+    name: tag release
+    needs: [publish]
+    if: ${{ github.repository_owner == '0xMiden' && needs.publish.outputs.packages != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # Tags are created only after the approved crates.io publication has
+      # completed, so a pushed tag always names a published release.
+      - name: Create tags and GitHub releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_PACKAGES: ${{ needs.publish.outputs.packages }}
+        run: |
+          set -euo pipefail
+          metadata_json="$(cargo metadata --locked --no-deps --format-version 1)"
+          read -r -a packages <<< "$RELEASE_PACKAGES"
+          for package in "${packages[@]}"; do
+            version="$(
+              printf '%s' "$metadata_json" \
+                | jq -er --arg package "$package" \
+                  '.packages[] | select(.name == $package) | .version'
+            )"
+            tag="${package}/v${version}"
+            if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+              echo "release $tag already exists; skipping"
+              continue
+            fi
+            gh release create "$tag" \
+              --repo "$GH_REPO" \
+              --target "$RELEASE_SHA" \
+              --title "$package v$version" \
+              --generate-notes
+          done

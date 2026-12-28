@@ -2,7 +2,7 @@
 # ignored. `master` mirrors upstream and `miden` rebases on top of it, so
 # fixes to upstream-owned files would be overwritten on sync or conflict on
 # every rebase. The Miden-owned workflows (repo-sync.yml, miden-rebase.yml,
-# workflow-lint.yml) are held to the lint.
+# workflow-lint.yml, release.yml, release-dry-run.yml) are held to the lint.
 rules:
   artipacked:
     ignore:

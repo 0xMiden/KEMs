@@ -35,24 +35,63 @@ It keeps two long-lived branches:
    avoiding cosmetic edits to upstream-owned files (including most
    `.github/workflows/*.yml`) so the rebase stays conflict-free.
 
-## Crate names and releases
+## Crate names
 
 The crates Miden consumes are published under `miden-` prefixed names so they
 do not collide with the upstream crates on crates.io:
 
-| Package name            | Directory          | Release tag prefix          |
-|-------------------------|--------------------|-----------------------------|
-| `miden-ml-kem`          | `ml-kem/`          | `miden-ml-kem/vX.Y.Z`       |
+| Package name            | Directory          | Release tag           |
+|-------------------------|--------------------|-----------------------|
+| `miden-ml-kem`          | `ml-kem/`          | `miden-ml-kem/vX.Y.Z` |
 | `miden-module-lattice`  | `module-lattice/`  | `miden-module-lattice/vX.Y.Z` |
 
 Directories keep their upstream names (`ml-kem/`, `module-lattice/`) on
 purpose: renaming them would conflict with every upstream change inside the
-crate on each rebase. `.github/workflows/publish.yml` strips the `miden-`
-prefix to find the directory for a release tag. The Rust lib names follow the
-package names: `miden_ml_kem` and `miden_module_lattice`.
+crate on each rebase. The Rust lib names follow the package names:
+`miden_ml_kem` and `miden_module_lattice`.
 
 The other upstream crates (`dhkem`, `frodo-kem`, `hqc-kem`, `sntrup-kem`,
-`x-wing`) are not published by Miden and are kept only for upstream parity.
+`x-wing`) are not published by Miden and are kept only for upstream parity;
+upstream's own `.github/workflows/publish.yml` still handles their tags.
+
+## Releasing
+
+The release tooling mirrors miden-vm's `workspace-release` action and its
+`workspace-publish` / `workspace-dry-run` workflows:
+
+- `.github/workflows/release-dry-run.yml` runs on every push to `miden` and
+  every PR targeting it (and on `workflow_dispatch`): it packages and verifies
+  the two Miden-owned crates with `cargo publish --workspace --dry-run` and no
+  registry credentials.
+- `.github/workflows/release.yml` is the release path (`workflow_dispatch`):
+  - `verify-packages` re-runs the dry-run in a job with `contents: read` only
+    and no OIDC access, so package builds never see a publication token;
+  - `publish` runs in the `release` environment with `id-token: write`,
+    exchanges the OIDC token via `rust-lang/crates-io-auth-action` (crates.io
+    trusted publishing), revalidates that `miden` still points at the
+    dispatched commit, and uploads the crates (`--no-verify`, index
+    propagation wait, dependency order: `miden-module-lattice` before
+    `miden-ml-kem`);
+  - `tag-release` then creates the `miden-ml-kem/vX.Y.Z` /
+    `miden-module-lattice/vX.Y.Z` tags and GitHub releases for what was
+    actually uploaded.
+
+Both workflows delegate to `.github/actions/release-crates`, adapted from
+miden-vm's `.github/actions/workspace-release`: `mode` (`dry-run`/`publish`),
+`packages` (empty selects the two Miden crates; any other workspace package
+is rejected), `allow_existing` (skip versions already on crates.io, for
+resuming a partial publish) and `token`.
+
+One-time setup for the crates.io side:
+
+1. Publish the first version of each crate with a crates.io API token that
+   carries the `publish-new` scope (trusted publishing only works once the
+   crate exists), or upload it manually.
+2. For each of `miden-ml-kem` and `miden-module-lattice`, add a trusted
+   publisher on crates.io: repository `0xMiden/KEMs`, workflow
+   `.github/workflows/release.yml`, environment `release`.
+3. Create the `release` environment in the repository settings and give it
+   required reviewers, so the `publish` job waits for approval.
 
 ## CI and workflow linting
 
@@ -96,8 +135,6 @@ they are the places conflicts can appear:
   `master`).
 - `.github/workflows/hqc-kem.yml`: `require-binsec-cache: false` and
   `timeout-minutes: 45`, because the fork starts with a cold BINSEC cache.
-- `.github/workflows/publish.yml`: `miden-*` release tags and the directory
-  mapping for them.
 - `.github/workflows/mutation-testing.yml`: `miden-ml-kem` /
   `miden-module-lattice` package names.
 - `Cargo.toml` workspace `[patch.crates-io]` entries, per-crate manifests,
@@ -153,3 +190,12 @@ Still required:
    preferred, allow `actions/*`, `RustCrypto/*`, `dtolnay/rust-toolchain`,
    `argumentcomputer/ci-workflows`, `raven-actions/actionlint`,
    `suzuki-shunsuke/pinact-action`, `zizmorcore/zizmor-action`.
+3. **`release` environment** (Settings → Environments): add required
+   reviewers (and optionally limit deployment branches to `miden`); the
+   `publish` job in `.github/workflows/release.yml` targets it and cannot
+   reach crates.io without approval.
+4. **crates.io trusted publishers** for `miden-ml-kem` and
+   `miden-module-lattice`: repository `0xMiden/KEMs`, workflow
+   `.github/workflows/release.yml`, environment `release`. Publish the first
+   version of each crate with an API token carrying the `publish-new` scope
+   first, since trusted publishing requires the crate to exist.

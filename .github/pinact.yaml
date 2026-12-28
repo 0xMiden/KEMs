@@ -6,7 +6,10 @@
 # Add every new Miden-owned workflow to `files` so it is checked and pinned.
 version: 3
 files:
+  - pattern: .github/actions/*/action.yml
   - pattern: .github/workflows/miden-rebase.yml
+  - pattern: .github/workflows/release-dry-run.yml
+  - pattern: .github/workflows/release.yml
   - pattern: .github/workflows/repo-sync.yml
   - pattern: .github/workflows/workflow-lint.yml
 

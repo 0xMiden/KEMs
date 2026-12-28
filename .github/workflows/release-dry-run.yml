@@ -1,0 +1,62 @@
+name: Release dry-run
+
+# Mirrors miden-vm's workspace-dry-run workflow: every change to `miden` is
+# packaged and verified with `cargo publish --dry-run` for the Miden-owned
+# crates (miden-ml-kem, miden-module-lattice), without registry credentials.
+
+on:
+  pull_request:
+    branches:
+      - miden
+  push:
+    branches:
+      - miden
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: >-
+          Comma, space, or newline separated packages to dry-run. Empty
+          dry-runs the Miden-owned crates.
+        required: false
+        default: ""
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: "${{ github.workflow }} @ ${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  release-dry-run:
+    if: ${{ github.repository_owner == '0xMiden' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Install stable Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+
+      # Fresh resolution keeps the temporary registry used to verify the
+      # workspace package set from colliding with cached crates.io metadata.
+      - name: Clean packaging state
+        run: |
+          rm -rf target/package
+          rm -rf ~/.cargo/registry/cache
+          rm -rf ~/.cargo/registry/index
+          rm -rf ~/.cargo/registry/src
+
+      - name: Dry-run release of the Miden-owned crates
+        uses: $/.github/actions/release-crates
+        with:
+          mode: dry-run
+          packages: ${{ inputs.packages || '' }}
