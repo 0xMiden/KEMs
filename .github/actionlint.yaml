@@ -5,15 +5,19 @@ paths:
   .github/workflows/dhkem.yml:
     ignore:
       - 'condition "false" is always evaluated to false'
+      - 'constant expression "false" in condition'
   .github/workflows/hqc-kem.yml:
     ignore:
       - 'condition "false" is always evaluated to false'
+      - 'constant expression "false" in condition'
   .github/workflows/sntrup-kem.yml:
     ignore:
       - 'condition "false" is always evaluated to false'
+      - 'constant expression "false" in condition'
   .github/workflows/x-wing.yml:
     ignore:
       - 'condition "false" is always evaluated to false'
+      - 'constant expression "false" in condition'
   .github/workflows/publish.yml:
     ignore:
       - 'shellcheck reported issue in this script: SC2053:.+'

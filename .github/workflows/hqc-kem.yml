@@ -58,7 +58,9 @@ jobs:
 
   ctverify:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    # Miden's fork has no warm BINSEC cache, so the first run builds it from
+    # source; the cache is then reused by later runs.
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -69,7 +71,7 @@ jobs:
           checks: control-flow,memory-access
           timeout: 10
           jobs: 2
-          require-binsec-cache: true
+          require-binsec-cache: false
 
   ctverify-callgrind:
     runs-on: ubuntu-latest
