@@ -46,8 +46,10 @@ jobs:
       - name: Report sync failure
         if: failure()
         env:
+          GH_TOKEN: ${{ secrets.REPO_SYNC_TOKEN || github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          set -uo pipefail
           {
             echo "::error::Sync of master from RustCrypto/KEMs failed. Check that REPO_SYNC_TOKEN has Contents: read/write and Workflows: read/write on ${GITHUB_REPOSITORY}, then rerun. Failed run: ${RUN_URL}"
             echo "## Sync of \`master\` from RustCrypto/KEMs failed"
@@ -55,4 +57,18 @@ jobs:
             echo "Check the \`REPO_SYNC_TOKEN\` fine-grained PAT: it needs **Contents: read and write** and **Workflows: read and write** on this repository, and its owner must be allowed to force-push \`master\` (the \`master-mirror\` ruleset bypasses maintainers and organization admins). Rerun this workflow or sync manually with the \"Sync fork\" button."
             echo ""
             echo "Failed run: ${RUN_URL}"
+            echo ""
+            echo "### Token diagnostics"
+            echo ""
+            echo '\`\`\`'
+            # Shows the HTTP status and the permission scopes GitHub resolves
+            # the token to for this repository.
+            curl -sS -D - -o "$RUNNER_TEMP/repo.json" \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}" \
+              | grep -iE '^(HTTP/|x-oauth-scopes:|x-accepted-github-permissions:|x-accepted-oauth-scopes:)' || true
+            jq -c '{permissions, private}' "$RUNNER_TEMP/repo.json" 2>/dev/null || head -c 400 "$RUNNER_TEMP/repo.json"
+            echo
+            echo '\`\`\`'
           } >> "$GITHUB_STEP_SUMMARY"
