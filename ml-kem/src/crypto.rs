@@ -218,7 +218,7 @@ mod test {
         let i = b'i';
         let j = b'j';
 
-        let mut reader = XOF(&rho, i, j);
+        let mut reader = Fips202.xof(&rho, i, j);
         let mut actual = [0u8; 32];
         reader.read(&mut actual);
 

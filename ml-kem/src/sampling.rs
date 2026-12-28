@@ -136,6 +136,8 @@ mod tests {
             expected[255] = 3328;
             assert_eq!(sample_poly_cbd(bytes), Some(expected));
         }
-        assert_eq!(sample_poly_cbd(&[0; 160]), None);
+        for len in [127, 129, 191, 193] {
+            assert_eq!(sample_poly_cbd(&[0; 193][..len]), None);
+        }
     }
 }

@@ -104,6 +104,14 @@ fn custom_suite_matches_known_answers() {
     assert_eq!(dk.decapsulate(&ct).as_slice(), REJECTED_KEY);
 }
 
+#[cfg(feature = "encapsulation-components")]
+#[test]
+fn key_hash_uses_the_custom_suite() {
+    let dk = DecapsulationKey::<Custom512>::from_seed(Seed::default());
+    let ek = dk.encapsulation_key();
+    assert_eq!(ek.key_hash(), Prefixed.h(&ek.to_bytes()));
+}
+
 #[test]
 fn imported_key_caches_the_matrix_with_alloc() {
     let dk = DecapsulationKey::<Custom512>::from_seed(Seed::default());
