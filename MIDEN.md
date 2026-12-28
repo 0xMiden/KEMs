@@ -35,6 +35,25 @@ It keeps two long-lived branches:
    avoiding cosmetic edits to upstream-owned files (including most
    `.github/workflows/*.yml`) so the rebase stays conflict-free.
 
+## Crate names and releases
+
+The crates Miden consumes are published under `miden-` prefixed names so they
+do not collide with the upstream crates on crates.io:
+
+| Package name            | Directory          | Release tag prefix          |
+|-------------------------|--------------------|-----------------------------|
+| `miden-ml-kem`          | `ml-kem/`          | `miden-ml-kem/vX.Y.Z`       |
+| `miden-module-lattice`  | `module-lattice/`  | `miden-module-lattice/vX.Y.Z` |
+
+Directories keep their upstream names (`ml-kem/`, `module-lattice/`) on
+purpose: renaming them would conflict with every upstream change inside the
+crate on each rebase. `.github/workflows/publish.yml` strips the `miden-`
+prefix to find the directory for a release tag. The Rust lib names follow the
+package names: `miden_ml_kem` and `miden_module_lattice`.
+
+The other upstream crates (`dhkem`, `frodo-kem`, `hqc-kem`, `sntrup-kem`,
+`x-wing`) are not published by Miden and are kept only for upstream parity.
+
 ## CI and workflow linting
 
 `.github/workflows/workflow-lint.yml` runs
@@ -68,14 +87,58 @@ pinact run --check --verify-comment        # needs a GH token in GH_TOKEN
 zizmor .                                   # honors .github/zizmor.yml
 ```
 
-## Repository settings required
+## Files Miden edits inside upstream-owned code
 
-These are settings, not files; they must be applied in the GitHub UI or with
-`gh`:
+Rebasing `miden` onto a newer `master` replays these edits over upstream, so
+they are the places conflicts can appear:
+
+- `push` triggers of the crate and workspace workflows (`miden` instead of
+  `master`).
+- `.github/workflows/hqc-kem.yml`: `require-binsec-cache: false` and
+  `timeout-minutes: 45`, because the fork starts with a cold BINSEC cache.
+- `.github/workflows/publish.yml`: `miden-*` release tags and the directory
+  mapping for them.
+- `.github/workflows/mutation-testing.yml`: `miden-ml-kem` /
+  `miden-module-lattice` package names.
+- `Cargo.toml` workspace `[patch.crates-io]` entries, per-crate manifests,
+  `ml-kem/README.md`, `module-lattice/README.md` and this repository's
+  `README.md`.
+- `.github/dependabot.yml` is removed: upstream's Dependabot covers the
+  dependencies, and a fork copy would only file duplicate pull requests
+  against `miden`.
+
+## Repository settings
+
+Applied:
 
 1. **Default branch** → `miden`
    (`gh repo edit 0xMiden/KEMs --default-branch miden`).
-2. **Secret** `REPO_SYNC_TOKEN`: a fine-grained PAT or GitHub App installation
+2. **Ruleset `miden`** (id 30709583, active, targets `refs/heads/miden`):
+   - blocks deletion;
+   - requires linear history (no merge commits on `miden`);
+   - requires pull requests with at least one approval; merge commits are
+     disabled, only squash and rebase merges are allowed;
+   - requires the status checks `miden is rebased on master`,
+     `Lint workflows`, `clippy`, `doc`, `rustfmt`,
+     `test (ubuntu-latest, stable)` and `test (ubuntu-24.04-arm, stable)`,
+     with the branch required to be up to date;
+   - bypass actors: the maintainer user `huitseeker` and organization admins,
+     so the rebased `miden` branch can be force-pushed.
+3. **Ruleset `master-mirror`** (id 30709701, active, targets
+   `refs/heads/master`): blocks deletion and force-pushes, bypassable by the
+   maintainer user and organization admins. It carries no pull-request rule
+   because the REST API rejects adding the GitHub Actions integration
+   (`15368`) as a bypass actor for this repository, so the `GITHUB_TOKEN`
+   sync must be able to update `master` directly; once the sync runs on
+   `REPO_SYNC_TOKEN`, add a pull-request rule with the token's identity as
+   its bypass.
+4. **Dependabot**: `.github/dependabot.yml` is removed, so version updates
+   are off and Dependabot files no pull requests against `miden`; Dependabot
+   alerts stay enabled and automated security fixes are off.
+
+Still required:
+
+1. **Secret** `REPO_SYNC_TOKEN`: a fine-grained PAT or GitHub App installation
    token with `Contents: read and write` **and `Workflows: read and write`**
    (plus `Issues: read and write` for the failure issue). Upstream regularly
    touches `.github/workflows/`, and `GITHUB_TOKEN` is not allowed to push
@@ -84,21 +147,9 @@ These are settings, not files; they must be applied in the GitHub UI or with
    If a GitHub App is used, store its id and key as `APP_ID` /
    `APP_PRIVATE_KEY` and mint the token with a pinned
    `actions/create-github-app-token` step instead of storing a long-lived PAT.
-3. **Actions → General → Workflow permissions**: "Read repository contents
-   and packages permissions" (workflows grant themselves write permissions per
-   job). If an allowlist is preferred, allow `actions/*`,
-   `RustCrypto/*`, `dtolnay/rust-toolchain`, `argumentcomputer/ci-workflows`,
-   `raven-actions/actionlint`, `suzuki-shunsuke/pinact-action`,
-   `zizmorcore/zizmor-action`.
-4. **Ruleset on `miden`**: require a pull request, require the status checks
-   (`Workspace`, the per-crate suites, `miden is rebased on master`,
-   `Lint workflows`), and forbid merge commits if possible. Because rebasing
-   `miden` rewrites it, either allow force pushes for maintainers (bypass
-   list) or perform the rebase through a PR from another branch.
-5. **Ruleset on `master`**: forbid direct human pushes (so it stays a mirror),
-   allow force pushes **only** for the identity behind `REPO_SYNC_TOKEN`, and
-   disallow deletion.
-6. **Dependabot**: the fork's `.github/dependabot.yml` is inherited from
-   upstream and will open cargo/actions PRs against `miden` that duplicate
-   upstream's own; consider disabling Dependabot on the fork or keeping only
-   the `github-actions` ecosystem entry for Miden-owned workflows.
+2. **Actions → General → Workflow permissions**: "Read repository contents
+   and packages permissions" (already set; workflows grant themselves write
+   permissions per job). `allowed_actions` is `all`; if an allowlist is
+   preferred, allow `actions/*`, `RustCrypto/*`, `dtolnay/rust-toolchain`,
+   `argumentcomputer/ci-workflows`, `raven-actions/actionlint`,
+   `suzuki-shunsuke/pinact-action`, `zizmorcore/zizmor-action`.

@@ -4,9 +4,6 @@
 # every rebase. The Miden-owned workflows (repo-sync.yml, miden-rebase.yml,
 # workflow-lint.yml) are held to the lint.
 rules:
-  dependabot-cooldown:
-    ignore:
-      - dependabot.yml
   artipacked:
     ignore:
       - dhkem.yml
