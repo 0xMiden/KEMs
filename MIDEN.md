@@ -240,6 +240,10 @@ Applied:
    it expires. `gh workflow run repo-sync.yml -f probe=true` probes the
    token's Contents and Workflows write access on demand (creates and
    deletes a throwaway ref and branch) without touching `master`.
+6. **`release` environment** (Settings → Environments): required reviewers
+   `huitseeker`, `Al-Kindi-0` and `bobbinth` (any one approval releases the
+   `publish` job), `prevent_self_review` off so the dispatcher can approve,
+   and a custom deployment branch policy allowing only the `miden` branch.
 
 Still required:
 
@@ -249,11 +253,7 @@ Still required:
    preferred, allow `actions/*`, `RustCrypto/*`, `dtolnay/rust-toolchain`,
    `argumentcomputer/ci-workflows`, `raven-actions/actionlint`,
    `suzuki-shunsuke/pinact-action`, `zizmorcore/zizmor-action`.
-2. **`release` environment** (Settings → Environments): add required
-   reviewers (and optionally limit deployment branches to `miden`); the
-   `publish` job in `.github/workflows/release.yml` targets it and cannot
-   reach crates.io without approval.
-3. **crates.io trusted publishers** for `miden-ml-kem` and
+2. **crates.io trusted publishers** for `miden-ml-kem` and
    `miden-module-lattice`: repository `0xMiden/KEMs`, workflow
    `.github/workflows/release.yml`, environment `release`. Both names are
    reserved on crates.io by `0.0.0` placeholder releases, so trusted
