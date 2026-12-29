@@ -44,8 +44,8 @@ do not collide with the upstream crates on crates.io:
 
 | Package name            | Directory          | Current version     | Release tag example                  |
 |-------------------------|--------------------|---------------------|--------------------------------------|
-| `miden-ml-kem`          | `ml-kem/`          | `0.3.8+miden.1`     | `miden-ml-kem/v0.3.8+miden.1`        |
-| `miden-module-lattice`  | `module-lattice/`  | `0.2.7+miden.1`     | `miden-module-lattice/v0.2.7+miden.1` |
+| `miden-ml-kem`          | `ml-kem/`          | `0.3.8+miden.2`     | `miden-ml-kem/v0.3.8+miden.2`        |
+| `miden-module-lattice`  | `module-lattice/`  | `0.2.7+miden.2`     | `miden-module-lattice/v0.2.7+miden.2` |
 
 Directories keep their upstream names (`ml-kem/`, `module-lattice/`) on
 purpose: renaming them would conflict with every upstream change inside the
@@ -105,7 +105,7 @@ Why this shape:
   the upstream release and are excluded from `^0.2.7` requirements.
 
 Note that a release cut from `miden` is based on upstream `master`, which
-currently sits 22 commits past the `ml-kem/v0.3.8` tag: `0.3.8+miden.1` means
+currently sits 22 commits past the `ml-kem/v0.3.8` tag: `0.3.8+miden.N` means
 "upstream 0.3.8 line plus the upstream commits in this mirror", not the exact
 0.3.8 tag contents.
 
