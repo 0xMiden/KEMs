@@ -207,16 +207,20 @@ Applied:
 1. **Default branch** → `miden`
    (`gh repo edit 0xMiden/KEMs --default-branch miden`).
 2. **Ruleset `miden`** (id 30709583, active, targets `refs/heads/miden`):
-   - blocks deletion;
+   - blocks deletion and non-fast-forward pushes (`deletion`,
+     `non_fast_forward`);
    - requires linear history (no merge commits on `miden`);
-   - requires pull requests with at least one approval; merge commits are
-     disabled, only squash and rebase merges are allowed;
+   - requires pull requests with at least one approval, dismisses stale
+     reviews on push, requires all review threads resolved, and only allows
+     squash and rebase merges;
    - requires the status checks `miden is rebased on master`,
-     `Lint workflows`, `clippy`, `doc`, `rustfmt`,
+     `Lint workflows`, `release-dry-run`, `clippy`, `doc`, `rustfmt`,
      `test (ubuntu-latest, stable)` and `test (ubuntu-24.04-arm, stable)`,
      with the branch required to be up to date;
    - bypass actors: the maintainer user `huitseeker` and organization admins,
-     so the rebased `miden` branch can be force-pushed.
+     so the rebased `miden` branch can still be force-pushed after rebasing
+     onto `master`. Drop the bypass list if rebases should go through pull
+     requests instead.
 3. **Ruleset `master-mirror`** (id 30709701, active, targets
    `refs/heads/master`): blocks deletion and force-pushes, bypassable by the
    maintainer user `huitseeker` (the owner of the current `REPO_SYNC_TOKEN`)
